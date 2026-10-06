@@ -1,0 +1,143 @@
+## ===================================================================
+## Visual Studio & C# Core (.NET / .NET Framework)
+## ===================================================================
+
+# Build results
+[Bb]in/
+[Oo]bj/
+[LLEe]og/
+[Ll]ogs/
+[Gg]enerated/
+x86/
+x64/
+arm/
+arm64/
+[Dd]ebug/
+[Dd]ebugPublic/
+[Rr]elease/
+[Rr]eleases/
+x64/
+x86/
+[Aa]rchive/
+
+# Visual Studio 2026 / VS metadata & user settings
+.vs/
+*.user
+*.userosscache
+*.sln.docstates
+*.suo
+*.userprefs
+*.vsp
+*.vspx
+*.sap
+*.psess
+*.vspm
+
+# Visual Studio auto-generated / temporary files
+*.cache
+*_i.c
+*_p.c
+*_h.h
+*.ilk
+*.meta
+*.obj
+*.iobj
+*.pch
+*.pdb
+*.ipdb
+*.pgc
+*.pgd
+*.rsp
+*.sbr
+*.tlb
+*.tli
+*.tlh
+*.tmp
+*.tmp_proj
+*_wpftmp.csproj
+*.log
+*.vsix
+*.vshost.exe
+*.vshost.exe.config
+*.vshost.exe.manifest
+
+# Visual Studio Code / JetBrains Rider (optional workspace files)
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+.idea/
+
+## ===================================================================
+## SOAP, WCF, Web Services & API Artifacts
+## ===================================================================
+
+# Auto-generated SOAP / WCF proxy files & temporary client artifacts
+# (Keep source WSDL/XSD files, ignore generated code if recompiled dynamically)
+*.wsdl.cs
+*.svc.g.cs
+*.svc.g.vb
+ServiceReferences/*/Reference.cs
+ServiceReferences/*/Reference.svcmap
+
+# Local test certificates and SSL key stores (Never commit real certs)
+*.pfx
+*.p12
+*.cer
+*.crt
+*.key
+*.pem
+
+# Local IIS Express / Web server settings
+.schema
+*.xml.user
+/aspnet_client/
+*.svc.user
+
+## ===================================================================
+## Dependency & Package Management
+## ===================================================================
+
+# NuGet Packages
+*.nupkg
+*.snupkg
+**/packages/*
+!**/packages/build/
+*.nuget.props
+*.nuget.targets
+
+## ===================================================================
+## Secrets, Environment, and Config Overrides
+## ===================================================================
+
+# User secret files & local application settings
+appsettings.Local.json
+appsettings.Development.local.json
+appsettings.*.local.json
+secrets.json
+*.secrets.json
+*.env
+*.env.local
+
+# Web.config local transformations
+*.PublishWS.xml
+*.pubxml
+*.pubxml.user
+
+## ===================================================================
+## OS & System Files
+## ===================================================================
+
+# Windows
+Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+ehthumbs_vista.db
+[Dd]esktop.ini
+$RECYCLE.BIN/
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSSharedFileList
