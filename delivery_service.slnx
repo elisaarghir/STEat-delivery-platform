@@ -1,1 +1,6 @@
-<Solution />
+<Solution>
+  <Folder Name="/Éléments de solution/">
+    <File Path=".gitIgnore" />
+    <Project Path="servers/proxy/proxy.csproj" />
+  </Folder>
+</Solution>
