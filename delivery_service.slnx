@@ -1,6 +1,9 @@
 <Solution>
   <Folder Name="/Éléments de solution/">
     <File Path=".gitIgnore" />
+    <Project Path="servers/Itenerary/Itinerary.csproj" Id="7c86d344-529c-4ec0-a8cd-fcecaa542f0d">
+      <BuildDependency Project="servers/proxy/proxy.csproj" />
+    </Project>
     <Project Path="servers/proxy/proxy.csproj" />
   </Folder>
 </Solution>
