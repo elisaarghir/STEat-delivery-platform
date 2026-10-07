@@ -11,22 +11,18 @@ public class Program
         string baseUrl = builder.Configuration["URL:base"]
             ?? throw new InvalidOperationException("URL:base is missing in appsettings.json");
 
-        builder.WebHost.UseUrls(baseUrl);   // where the proxy listens
+        builder.WebHost.UseUrls(baseUrl);
 
-        builder.Services.AddServiceModelServices();
+        builder.Services.AddServiceModelServices()
+                        .AddServiceModelWebServices();
         builder.Services.AddTransient<ProxyService>();
 
         WebApplication app = builder.Build();
 
         app.UseServiceModel(serviceBuilder =>
         {
-            var binding = new BasicHttpBinding
-            {
-                MaxReceivedMessageSize = 10 * 1024 * 1024
-            };
-
             serviceBuilder.AddService<ProxyService>();
-            serviceBuilder.AddServiceEndpoint<ProxyService, IProxyContract>(binding, "/");
+            serviceBuilder.AddServiceWebEndpoint<ProxyService, IProxyContract>(new WebHttpBinding(), "/");
         });
 
         app.Run();

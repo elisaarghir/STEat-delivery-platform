@@ -1,7 +1,8 @@
-﻿using System.Text;
-using System.Xml;
-using CoreWCF;
+﻿using CoreWCF;
 using CoreWCF.Channels;
+using CoreWCF.Web;
+using System.Text;
+using System.Xml;
 
 namespace proxy;
 
@@ -15,25 +16,24 @@ public class ProxyService : IProxyContract
         _logger = logger;
     }
 
-    public Task<Message> Catch(Message request)
+    public async Task<CatchReply> Catch(Stream body)
     {
-        string action = request.Headers.Action ?? "(none)";
+        // Lire le JSON envoyé par le client
+        using var reader = new StreamReader(body);
+        string json = await reader.ReadToEndAsync();
 
-        // Read the incoming SOAP envelope so we can display it
-        var sb = new StringBuilder();
-        using (var writer = XmlWriter.Create(sb, new XmlWriterSettings { OmitXmlDeclaration = true }))
+        var ctx = WebOperationContext.Current;
+        string method = ctx.IncomingRequest.Method;
+        string path = ctx.IncomingRequest.UriTemplateMatch?.RequestUri.AbsolutePath ?? "/";
+
+        _logger.LogInformation("Request caught! {Method} {Path}\n{Body}", method, path, json);
+
+        return new CatchReply
         {
-            request.WriteMessage(writer);
-        }
-
-        _logger.LogInformation("Request caught! Action: {Action}\n{Body}", action, sb.ToString());
-
-        // Reply to the client with a SOAP message
-        Message reply = Message.CreateMessage(
-            request.Version,
-            "http://tempuri.org/ProxyReply",
-            "Your request was caught successfully by the proxy.");
-
-        return Task.FromResult(reply);
+            Status = "caught",
+            Message = "Your request was caught successfully by the proxy.",
+            Method = method,
+            Path = path
+        };
     }
 }
