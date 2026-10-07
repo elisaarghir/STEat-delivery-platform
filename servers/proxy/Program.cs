@@ -15,6 +15,7 @@ public class Program
 
         builder.Services.AddServiceModelServices()
                         .AddServiceModelWebServices();
+        builder.Services.AddHttpClient();
         builder.Services.AddTransient<ProxyService>();
 
         WebApplication app = builder.Build();
