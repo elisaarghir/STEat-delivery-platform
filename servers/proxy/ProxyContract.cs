@@ -8,22 +8,28 @@ using System.Xml;
 namespace proxy;
 
 [DataContract]
-public class CatchReply
+public class DeliveryRequest
+{
+    [DataMember(Name = "userAddress")] public string UserAddress { get; set; } = "";
+    [DataMember(Name = "restaurantAddress")] public string RestaurantAddress { get; set; } = "";
+    [DataMember(Name = "currentPrice")] public double CurrentPrice { get; set; }
+}
+
+[DataContract]
+public class DeliveryReply
 {
     [DataMember(Name = "status")] public string Status { get; set; } = "";
     [DataMember(Name = "message")] public string Message { get; set; } = "";
-    [DataMember(Name = "method")] public string Method { get; set; } = "";
-    [DataMember(Name = "path")] public string Path { get; set; } = "";
 }
 
 [ServiceContract]
 public interface IProxyContract
 {
-    // Method="*" et UriTemplate="*" : attrape toutes les méthodes HTTP et tous les chemins
     [OperationContract]
-    [WebInvoke(Method = "*",
-               UriTemplate = "*",
+    [WebInvoke(Method = "POST",
+               UriTemplate = "redirect",
+               RequestFormat = WebMessageFormat.Json,
                ResponseFormat = WebMessageFormat.Json,
                BodyStyle = WebMessageBodyStyle.Bare)]
-    Task<CatchReply> Catch(Stream body);
+    Task<DeliveryReply> Redirect(DeliveryRequest request);
 }

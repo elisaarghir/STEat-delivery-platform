@@ -9,31 +9,36 @@ namespace proxy;
 [ServiceBehavior(InstanceContextMode = InstanceContextMode.PerCall)]
 public class ProxyService : IProxyContract
 {
+    private readonly HttpClient _http;
+    private readonly string _target;
     private readonly ILogger<ProxyService> _logger;
 
-    public ProxyService(ILogger<ProxyService> logger)
+    public ProxyService(IHttpClientFactory factory, IConfiguration config, ILogger<ProxyService> logger)
     {
+        _http = factory.CreateClient();
         _logger = logger;
+        _target = config["URL:target"]
+            ?? throw new InvalidOperationException("Proxy:TargetUrl is missing");
     }
 
-    public async Task<CatchReply> Catch(Stream body)
+    public async Task<DeliveryReply> Redirect(DeliveryRequest request)
     {
-        // Lire le JSON envoyé par le client
-        using var reader = new StreamReader(body);
-        string json = await reader.ReadToEndAsync();
+        _logger.LogInformation("Request caught: {User} / {Restaurant} / {Price} -> {Target}",
+            request.UserAddress, request.RestaurantAddress, request.CurrentPrice, _target + "/askForDelivery");
 
-        var ctx = WebOperationContext.Current;
-        string method = ctx.IncomingRequest.Method;
-        string path = ctx.IncomingRequest.UriTemplateMatch?.RequestUri.AbsolutePath ?? "/";
-
-        _logger.LogInformation("Request caught! {Method} {Path}\n{Body}", method, path, json);
-
-        return new CatchReply
+        try
         {
-            Status = "caught",
-            Message = "Your request was caught successfully by the proxy.",
-            Method = method,
-            Path = path
-        };
+            // POST the same data, as JSON, to the Core server
+            using var response = await _http.PostAsJsonAsync(_target + "/askForDelivery", request);
+            response.EnsureSuccessStatusCode();
+
+            var reply = await response.Content.ReadFromJsonAsync<DeliveryReply>();
+            return reply ?? new DeliveryReply { Status = "error", Message = "Empty reply from delivery server." };
+        }
+        catch (HttpRequestException ex)
+        {
+            _logger.LogError(ex, "Delivery server unreachable or returned an error");
+            return new DeliveryReply { Status = "error", Message = "Delivery server unreachable." };
+        }
     }
 }
