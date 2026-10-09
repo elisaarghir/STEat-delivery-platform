@@ -1,4 +1,4 @@
-﻿using System.Text.Json.Nodes;
+using System.Text.Json.Nodes;
 using System.Globalization;
 using System.Net.Http.Json;
 
@@ -46,7 +46,7 @@ namespace Itenerary
             List<Station> stations = await FetchStationsFromProxyAsync(city);
 
             Station? startStation = stations
-                .Where(s => s.Status == "OPEN" && s.AvailableBikeStands > 0)
+                .Where(s => s.Status == "OPEN" && s.AvailableBikes > 0)
                 .OrderBy(s=>CalculateDistanceKm(origin,s.Position))
                 .FirstOrDefault();
 
@@ -54,7 +54,6 @@ namespace Itenerary
                 .Where(s => s.Status == "OPEN" && s.AvailableBikeStands > 0)
                 .OrderBy(s => CalculateDistanceKm(destination, s.Position))
                 .FirstOrDefault();
-
             if (startStation == null ||endStation  == null || startStation.Number == endStation.Number)
             {
                 _logger.LogInformation("No suitable bike stations found. Falling back to direct walk.");
@@ -66,7 +65,7 @@ namespace Itenerary
             var leg2 = await CallOrsDirectionsAsync(startStation.Position, endStation.Position, "cycling-regular");
 
             var leg3 = await CallOrsDirectionsAsync(endStation.Position, destination, "foot-walking");
-
+            
             double totalBikeDuration = leg1.DistanceSec + leg2.DistanceSec + leg3.DistanceSec;
 
             var directWalk = await CallOrsDirectionsAsync(origin, destination, "foot-walking");
@@ -90,17 +89,18 @@ namespace Itenerary
             string url = $"https://api.openrouteservice.org/geocode/search?api_key={_apiKey}&text={Uri.EscapeDataString(fullQuery)}&size=1";
 
             var response = await _httpClient.GetFromJsonAsync<JsonObject>(url);
-            var coords = response?["features"]?[0]?["geometry"]?[0] == null ? response?["features"]?[0]?["geometry"]?["coordinates"]?.AsArray() : null;
+            
+            var coords = response?["features"]?[0]?["geometry"]?["coordinates"]?.AsArray();
 
-            if(coords == null)
+            if(coords == null || coords.Count < 2)
             {
                 throw new ArgumentException($"Address could not be found : '{fullQuery}'");
             }
 
-            double lng = coords[1]!.GetValue<double>();
-            double lat = coords[1]!.GetValue<double>();
+            double lng = coords[0]!.GetValue<double>(); 
+            double lat = coords[1]!.GetValue<double>(); 
 
-            return new Position(lng, lat);
+            return new Position(lat, lng); 
 
         }
 
@@ -108,6 +108,7 @@ namespace Itenerary
         {
             string url = $"{_url}/stations?city={Uri.EscapeDataString(city)}";
             var stations = await _httpClient.GetFromJsonAsync<List<Station>>(url);
+            
             return stations ?? new List<Station>();
         }
 
@@ -126,20 +127,31 @@ namespace Itenerary
 
         private async Task<RouteLeg> CallOrsDirectionsAsync(Position start, Position end, string profile)
         {
+            
             string url = $"https://api.openrouteservice.org/v2/directions/{profile}/geojson";
             var requestBody = new
             {
                 coordinates = new[]
                 {
                     new[] {start.Longitude, start.Latitude },
-                    new[] {end.Latitude, end.Longitude},
+                    new[] {end.Longitude, end.Latitude},
                 }
             };
-
+            
             var request = new HttpRequestMessage(HttpMethod.Post, url);
-            request.Headers.Add("Authorization", _apiKey);
-            request.Content = JsonContent.Create(requestBody);
+            if (string.IsNullOrWhiteSpace(_apiKey))
+            {
+                Console.WriteLine("ERREUR : _apiKey est null ou vide !");
+            }
+            else
+            {
+                request.Headers.TryAddWithoutValidation("Authorization", _apiKey);
+            }
 
+            Console.WriteLine("Call Directions");
+
+            request.Content = JsonContent.Create(requestBody);
+            Console.WriteLine("Sending direction request");
             var response = await _httpClient.SendAsync(request);
             response.EnsureSuccessStatusCode();
 
