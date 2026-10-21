@@ -1,9 +1,6 @@
-﻿using CoreWCF;
-using CoreWCF.Channels;
+using CoreWCF;
 using CoreWCF.Web;
 using System.Runtime.Serialization;
-using System.Text;
-using System.Xml;
 
 namespace proxy;
 
@@ -22,6 +19,25 @@ public class DeliveryReply
     [DataMember(Name = "message")] public string Message { get; set; } = "";
 }
 
+[DataContract]
+public class StationPosition
+{
+    [DataMember(Name = "lat")] public double Lat { get; set; }
+    [DataMember(Name = "lng")] public double Lng { get; set; }
+}
+
+[DataContract]
+public class Station
+{
+    [DataMember(Name = "number")]               public int    Number               { get; set; }
+    [DataMember(Name = "name")]                 public string Name                 { get; set; } = "";
+    [DataMember(Name = "position")]             public StationPosition Position    { get; set; } = new();
+    [DataMember(Name = "status")]               public string Status               { get; set; } = "";
+    [DataMember(Name = "available_bikes")]      public int    AvailableBikes       { get; set; }
+    [DataMember(Name = "available_bike_stands")]public int    AvailableBikeStands  { get; set; }
+}
+
+
 [ServiceContract]
 public interface IProxyContract
 {
@@ -32,4 +48,9 @@ public interface IProxyContract
                ResponseFormat = WebMessageFormat.Json,
                BodyStyle = WebMessageBodyStyle.Bare)]
     Task<DeliveryReply> Redirect(DeliveryRequest request);
-}
+
+    [OperationContract]
+    [WebGet(UriTemplate = "stations?city={city}",
+            ResponseFormat = WebMessageFormat.Json)]
+    Task<List<Station>> GetStations(string city);
+}
