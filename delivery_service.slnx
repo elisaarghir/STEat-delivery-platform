@@ -8,4 +8,5 @@
     <Project Path="servers/proxy/proxy.csproj" />
   </Folder>
   <Project Path="servers/core/core.csproj" Id="7f774398-2294-4bd2-af8d-dc4d53ee52d2" />
+  <Project Path="servers/pricing/pricing.csproj" />
 </Solution>
