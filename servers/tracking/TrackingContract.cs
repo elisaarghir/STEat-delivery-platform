@@ -26,6 +26,7 @@ public class DeliveryTracking
     [DataMember(Name = "position")] public Position? Position { get; set; }
     [DataMember(Name = "startedAt")] public string StartedAt { get; set; } = "";
     [DataMember(Name = "updatedAt")] public string UpdatedAt { get; set; } = "";
+    [DataMember(Name = "completedAt")] public string? CompletedAt { get; set; }
 }
 
 [DataContract]

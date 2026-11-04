@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Globalization;
 
 namespace tracking;
 
@@ -48,9 +49,34 @@ public static class TrackingStore
                 return UpdateResult.AlreadyCompleted;
             }
 
+            string now = DateTime.UtcNow.ToString("o");
             change(tracking);
-            tracking.UpdatedAt = DateTime.UtcNow.ToString("o");
+            tracking.UpdatedAt = now;
+            if (tracking.Status == TrackingStatus.Completed)
+            {
+                tracking.CompletedAt = now;
+            }
+
             return UpdateResult.Updated;
+        }
+    }
+
+    public static int RemoveCompletedBefore(DateTime cutoffUtc)
+    {
+        lock (WriteLock)
+        {
+            var expired = Trackings
+                .Where(entry => entry.Value.CompletedAt != null
+                    && DateTime.Parse(entry.Value.CompletedAt, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind) < cutoffUtc)
+                .ToList();
+
+            foreach (var entry in expired)
+            {
+                Trackings.TryRemove(entry.Key, out _);
+                FollowIdByOrderId.TryRemove(entry.Value.OrderId, out _);
+            }
+
+            return expired.Count;
         }
     }
 }

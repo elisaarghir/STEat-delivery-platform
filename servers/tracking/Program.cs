@@ -16,6 +16,7 @@ public class Program
         builder.Services.AddServiceModelServices()
                         .AddServiceModelWebServices();
         builder.Services.AddTransient<TrackingService>();
+        builder.Services.AddHostedService<TrackingCleanupService>();
 
         var app = builder.Build();
 
