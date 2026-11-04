@@ -15,6 +15,7 @@ public class Program
 
         builder.Services.AddServiceModelServices()
                         .AddServiceModelWebServices();
+        builder.Services.AddSingleton<TrackingPublisher>();
         builder.Services.AddTransient<TrackingService>();
         builder.Services.AddHostedService<TrackingCleanupService>();
 
