@@ -1,4 +1,6 @@
+using CoreWCF;
 using CoreWCF.Configuration;
+using tracking;
 
 public class Program
 {
@@ -13,8 +15,15 @@ public class Program
 
         builder.Services.AddServiceModelServices()
                         .AddServiceModelWebServices();
+        builder.Services.AddTransient<TrackingService>();
 
         var app = builder.Build();
+
+        app.UseServiceModel(serviceBuilder =>
+        {
+            serviceBuilder.AddService<TrackingService>();
+            serviceBuilder.AddServiceWebEndpoint<TrackingService, ITrackingContract>(new WebHttpBinding(), "/");
+        });
 
         app.Run();
     }
