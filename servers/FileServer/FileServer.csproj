@@ -5,5 +5,11 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
+  <Target Name="CompileLess" BeforeTargets="Build">
+    <Exec
+      WorkingDirectory="$(MSBuildProjectDirectory)\files"
+      Command="npm run css:less" />
+  </Target>
+
 
 </Project>
