@@ -43,7 +43,7 @@ public class TrackingPublisher : IDisposable
         }
     }
 
-    public void DeleteTopic(string followId)
+    public bool DeleteTopic(string followId)
     {
         try
         {
@@ -52,11 +52,14 @@ public class TrackingPublisher : IDisposable
                 ISession session = GetSession();
                 session.DeleteDestination(session.GetTopic(TopicName(followId)));
             }
+
+            return true;
         }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Could not delete topic {Topic} from ActiveMQ", TopicName(followId));
             Reset();
+            return false;
         }
     }
 

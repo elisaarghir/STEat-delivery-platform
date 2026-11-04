@@ -61,7 +61,7 @@ public static class TrackingStore
         }
     }
 
-    public static int RemoveCompletedBefore(DateTime cutoffUtc)
+    public static List<string> RemoveCompletedBefore(DateTime cutoffUtc)
     {
         lock (WriteLock)
         {
@@ -76,7 +76,7 @@ public static class TrackingStore
                 FollowIdByOrderId.TryRemove(entry.Value.OrderId, out _);
             }
 
-            return expired.Count;
+            return expired.Select(entry => entry.Value.FollowId).ToList();
         }
     }
 }

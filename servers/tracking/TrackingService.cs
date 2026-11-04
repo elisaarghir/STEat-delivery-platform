@@ -7,10 +7,12 @@ namespace tracking;
 [ServiceBehavior(InstanceContextMode = InstanceContextMode.PerCall)]
 public class TrackingService : ITrackingContract
 {
+    private readonly TrackingPublisher _publisher;
     private readonly ILogger<TrackingService> _logger;
 
-    public TrackingService(ILogger<TrackingService> logger)
+    public TrackingService(TrackingPublisher publisher, ILogger<TrackingService> logger)
     {
+        _publisher = publisher;
         _logger = logger;
     }
 
@@ -38,6 +40,7 @@ public class TrackingService : ITrackingContract
         }
 
         _logger.LogInformation("Tracking {FollowId} started for order {OrderId}", tracking.FollowId, tracking.OrderId);
+        _publisher.Publish(tracking);
         return tracking;
     }
 
@@ -59,6 +62,7 @@ public class TrackingService : ITrackingContract
 
         DeliveryTracking tracking = ApplyUpdate(followId, t => t.Position = position);
         _logger.LogInformation("Tracking {FollowId} at ({Lat}, {Lng})", tracking.FollowId, position.Lat, position.Lng);
+        _publisher.Publish(tracking);
         return tracking;
     }
 
@@ -66,6 +70,7 @@ public class TrackingService : ITrackingContract
     {
         DeliveryTracking tracking = ApplyUpdate(followId, t => t.Status = TrackingStatus.Completed);
         _logger.LogInformation("Tracking {FollowId} completed", tracking.FollowId);
+        _publisher.Publish(tracking);
         return tracking;
     }
 

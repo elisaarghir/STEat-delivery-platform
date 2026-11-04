@@ -2,12 +2,14 @@ namespace tracking;
 
 public class TrackingCleanupService : BackgroundService
 {
+    private readonly TrackingPublisher _publisher;
     private readonly ILogger<TrackingCleanupService> _logger;
     private readonly TimeSpan _interval;
     private readonly TimeSpan _retention;
 
-    public TrackingCleanupService(IConfiguration config, ILogger<TrackingCleanupService> logger)
+    public TrackingCleanupService(TrackingPublisher publisher, IConfiguration config, ILogger<TrackingCleanupService> logger)
     {
+        _publisher = publisher;
         _logger = logger;
         _interval = TimeSpan.FromSeconds(config.GetValue("Cleanup:IntervalSeconds", 60));
         _retention = TimeSpan.FromMinutes(config.GetValue("Cleanup:RetentionMinutes", 10));
@@ -24,10 +26,11 @@ public class TrackingCleanupService : BackgroundService
 
         while (await timer.WaitForNextTickAsync(stoppingToken))
         {
-            int removed = TrackingStore.RemoveCompletedBefore(DateTime.UtcNow - _retention);
-            if (removed > 0)
+            List<string> removed = TrackingStore.RemoveCompletedBefore(DateTime.UtcNow - _retention);
+            foreach (string followId in removed)
             {
-                _logger.LogInformation("Cleanup removed {Count} completed tracking(s)", removed);
+                bool topicDeleted = _publisher.DeleteTopic(followId);
+                _logger.LogInformation("Cleanup removed tracking {FollowId}, topic deleted: {TopicDeleted}", followId, topicDeleted);
             }
         }
     }
