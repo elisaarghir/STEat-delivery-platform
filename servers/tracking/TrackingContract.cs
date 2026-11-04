@@ -1,0 +1,67 @@
+using CoreWCF;
+using CoreWCF.Web;
+using System.Runtime.Serialization;
+
+namespace tracking;
+
+public static class TrackingStatus
+{
+    public const string InProgress = "IN_PROGRESS";
+    public const string Completed = "COMPLETED";
+}
+
+[DataContract]
+public class Position
+{
+    [DataMember(Name = "lat")] public double Lat { get; set; }
+    [DataMember(Name = "lng")] public double Lng { get; set; }
+}
+
+[DataContract]
+public class DeliveryTracking
+{
+    [DataMember(Name = "followId")] public string FollowId { get; set; } = "";
+    [DataMember(Name = "orderId")] public string OrderId { get; set; } = "";
+    [DataMember(Name = "status")] public string Status { get; set; } = "";
+    [DataMember(Name = "position")] public Position? Position { get; set; }
+    [DataMember(Name = "startedAt")] public string StartedAt { get; set; } = "";
+    [DataMember(Name = "updatedAt")] public string UpdatedAt { get; set; } = "";
+}
+
+[DataContract]
+public class StartTrackingRequest
+{
+    [DataMember(Name = "orderId")] public string OrderId { get; set; } = "";
+}
+
+[ServiceContract]
+public interface ITrackingContract
+{
+    [OperationContract]
+    [WebInvoke(Method = "POST",
+               UriTemplate = "tracking",
+               RequestFormat = WebMessageFormat.Json,
+               ResponseFormat = WebMessageFormat.Json,
+               BodyStyle = WebMessageBodyStyle.Bare)]
+    DeliveryTracking StartTracking(StartTrackingRequest request);
+
+    [OperationContract]
+    [WebGet(UriTemplate = "tracking/{followId}",
+            ResponseFormat = WebMessageFormat.Json)]
+    DeliveryTracking GetTracking(string followId);
+
+    [OperationContract]
+    [WebInvoke(Method = "POST",
+               UriTemplate = "tracking/{followId}/position",
+               RequestFormat = WebMessageFormat.Json,
+               ResponseFormat = WebMessageFormat.Json,
+               BodyStyle = WebMessageBodyStyle.Bare)]
+    DeliveryTracking UpdatePosition(string followId, Position position);
+
+    [OperationContract]
+    [WebInvoke(Method = "POST",
+               UriTemplate = "tracking/{followId}/complete",
+               ResponseFormat = WebMessageFormat.Json,
+               BodyStyle = WebMessageBodyStyle.Bare)]
+    DeliveryTracking CompleteTracking(string followId);
+}
