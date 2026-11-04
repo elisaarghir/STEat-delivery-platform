@@ -8,7 +8,7 @@ class Program
     {
         var builder = WebApplication.CreateBuilder(args);
         var app = builder.Build();
-        string root = Path.GetFullPath(Path.Combine(app.Environment.ContentRootPath, "files"));
+        string root = Path.GetFullPath(Path.Combine(app.Environment.ContentRootPath, "files","dist"));
         Directory.CreateDirectory(root);
         string baseUrl = builder.Configuration["URL:base"]
             ?? throw new InvalidOperationException("URL:base is missing in appsettings.json");
