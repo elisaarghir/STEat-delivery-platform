@@ -5,7 +5,7 @@ const htmlContent = `
     <div class="header">
     <h1>SophiaTech Eats</h1>
     <div class="links">
-      <a href="">Home</a>
+      <a href="">Discover</a>
       <a href="cart.html">Cart</a>
     </div>
     </div>

@@ -2,11 +2,12 @@
     display: block;
     margin: 0px;
     padding: 0px;
-
 }
 
 * {
-    font-family: Arial, Helvetica, sans-serif;
+    font-family: 'Space Grotesk',
+        -apple-system, sans-serif;
+    box-sizing: border-box;
     text-decoration: none;
 }
 
@@ -14,8 +15,8 @@ nav {
     position: sticky;
     padding-bottom: 5px;
     padding-top: 5px;
-    background-color: royalblue;
-    box-shadow: 0 3px 10px rgba(58, 58, 58, 0.662);
+    background-color: #faf9f5;
+    border-bottom: 2px solid black;
 }
 
 .header {
@@ -26,26 +27,43 @@ nav {
     max-width: 1200px;
 }
 
-.header>div {
+.links {
     display: flex;
     align-items: center;
+    gap: 16px
 }
 
 .links>a {
-    margin-right: 20px;
-    padding: 15px;
-    padding-left: 20px;
-    padding-right: 20px;
-    border-radius: 5px;
-    color: #dde6ed;
-    transition: all 0.2s ease-in-out;
+    font-size: 1.2rem;
+    font-weight: 800;
+    color: black;
+    padding: 12px 18px;
+    border-radius: 6px;
+    border: 2px solid transparent;
+    transition: all 0.15s ease;
 }
 
 .links>a:hover {
-    background-color: #dde6ed;
-    color: royalblue;
+    background-color: #faf9f5;
+    border-color: black;
+    box-shadow: 2px 2px 0px black;
+}
+
+.links>a:active {
+    transform: translate(2px, 2px);
+    box-shadow: 0px 0px 0px black;
 }
 
 h1 {
-    color: #dde6ed;
+    font-family: 'Epilogue', sans-serif;
+    font-weight: 900;
+    font-size: 1.4rem;
+    letter-spacing: -0.5px;
+    text-transform: uppercase;
+    background-color: blueviolet;
+    color: white;
+    border-radius: 6px;
+    padding: 10px 30px;
+    border: 2px solid black;
+    box-shadow: 3px 3px 0px #000000;
 }
