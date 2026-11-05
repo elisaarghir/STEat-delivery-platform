@@ -65,5 +65,5 @@ h1 {
     border-radius: 6px;
     padding: 10px 30px;
     border: 2px solid black;
-    box-shadow: 3px 3px 0px #000000;
+    box-shadow: 3px 3px 0px black;
 }
