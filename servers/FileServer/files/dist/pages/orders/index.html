@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="fr">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Mes commandes</title>
+        <link rel="stylesheet" href="./orders.css">
+        <script src="/header/header.js" defer></script>
+        <script type="module" src="./orders.js"></script>
+    </head>
+    <body>
+        <site-header></site-header>
+        <main>
+            <h1>Mes commandes</h1>
+            <p id="orders-message" role="status">Chargement des commandes…</p>
+            <section>
+                <h2>En cours</h2>
+                <ul id="current-orders"></ul>
+            </section>
+            <section>
+                <h2>Historique</h2>
+                <ul id="past-orders"></ul>
+            </section>
+        </main>
+    </body>
+</html>

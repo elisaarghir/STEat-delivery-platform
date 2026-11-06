@@ -1,12 +1,13 @@
 const htmlContent = `
   <template>
-  <link rel="stylesheet" href="header/header.css">
+  <link rel="stylesheet" href="/header/header.css">
   <nav>
     <div class="header">
     <h1>SophiaTech Eats</h1>
     <div class="links">
-      <a href="">Discover</a>
-      <a href="cart.html">Cart</a>
+      <a href="/">Discover</a>
+      <a href="/cart.html">Cart</a>
+      <a href="/pages/orders/">Mes commandes</a>
     </div>
     </div>
   </nav>
