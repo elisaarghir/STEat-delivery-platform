@@ -11,7 +11,7 @@ public class Courier
     [DataMember(Name = "name")] public string Name { get; set; } = "";
     [DataMember(Name = "phone")] public string Phone { get; set; } = "";
     [DataMember(Name = "available")] public bool Available { get; set; }
-    [DataMember(Name = "currentOrderId")] public string? CurrentOrderId { get; set; }
+    [DataMember(Name = "currentOrderIds")] public List<string> CurrentOrderIds { get; set; } = [];
     [DataMember(Name = "createdAt")] public string CreatedAt { get; set; } = "";
     [DataMember(Name = "updatedAt")] public string UpdatedAt { get; set; } = "";
 }
