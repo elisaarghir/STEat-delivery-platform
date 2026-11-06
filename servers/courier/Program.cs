@@ -1,6 +1,21 @@
-var builder = WebApplication.CreateBuilder(args);
-var app = builder.Build();
+using CoreWCF.Configuration;
 
-app.MapGet("/", () => "Hello World!");
+public class Program
+{
+    static void Main(string[] args)
+    {
+        var builder = WebApplication.CreateBuilder(args);
 
-app.Run();
+        string baseUrl = builder.Configuration["URL:base"]
+            ?? throw new InvalidOperationException("URL:base is missing in appsettings.json");
+
+        builder.WebHost.UseUrls(baseUrl);
+
+        builder.Services.AddServiceModelServices()
+                        .AddServiceModelWebServices();
+
+        var app = builder.Build();
+
+        app.Run();
+    }
+}
