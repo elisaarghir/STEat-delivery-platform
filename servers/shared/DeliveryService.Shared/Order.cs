@@ -1,0 +1,31 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Runtime.Serialization;
+using System.Text;
+using System.Threading.Tasks;
+
+namespace DeliveryService.Shared
+{
+    [DataContract]
+    public class DeliveryOrder
+    {
+        [DataMember(Name = "id")] public string Id { get; set; } = "";
+        [DataMember(Name = "userAddress")] public string UserAddress { get; set; } = "";
+        [DataMember(Name = "restaurantAddress")] public string RestaurantAddress { get; set; } = "";
+        [DataMember(Name = "distance")] public double Distance { get; set; }
+        [DataMember(Name = "price")] public double Price { get; set; }
+        [DataMember(Name = "status")] public string Status { get; set; } = "";
+        [DataMember(Name = "followId")] public string? FollowId { get; set; }
+        [DataMember(Name = "createdAt")] public string CreatedAt { get; set; } = "";
+    }
+
+    [DataContract]
+    public class NewOrderRequest
+    {
+        [DataMember(Name = "userAddress")] public string UserAddress { get; set; } = "";
+        [DataMember(Name = "restaurantAddress")] public string RestaurantAddress { get; set; } = "";
+        [DataMember(Name = "distance")] public double Distance { get; set; }
+        [DataMember(Name = "price")] public double Price { get; set; }
+    }
+}

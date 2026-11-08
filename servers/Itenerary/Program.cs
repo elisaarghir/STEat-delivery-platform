@@ -1,4 +1,4 @@
-using Itenerary;
+using ItineraryServer;
 using CoreWCF.Configuration;
 using CoreWCF;
 
@@ -8,7 +8,13 @@ public class Program
     {
         var builder = WebApplication.CreateBuilder(args);
 
+        string baseUrl = builder.Configuration["URL:base"]
+            ?? throw new InvalidOperationException("URL:base is missing in appsettings.json");
+
+        builder.WebHost.UseUrls(baseUrl);
+
         builder.Services.AddServiceModelServices().AddServiceModelWebServices();
+        builder.Services.AddMemoryCache();
         builder.Services.AddHttpClient();
         builder.Services.AddTransient<ItineraryService>();
 

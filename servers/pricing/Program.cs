@@ -1,6 +1,6 @@
 using CoreWCF;
 using CoreWCF.Configuration;
-using PricingServer;
+using pricing;
 
 public class Program
 {
