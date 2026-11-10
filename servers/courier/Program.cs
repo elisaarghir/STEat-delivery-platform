@@ -1,4 +1,6 @@
+using CoreWCF;
 using CoreWCF.Configuration;
+using courier;
 
 public class Program
 {
@@ -13,8 +15,15 @@ public class Program
 
         builder.Services.AddServiceModelServices()
                         .AddServiceModelWebServices();
+        builder.Services.AddTransient<CourierService>();
 
         var app = builder.Build();
+
+        app.UseServiceModel(serviceBuilder =>
+        {
+            serviceBuilder.AddService<CourierService>();
+            serviceBuilder.AddServiceWebEndpoint<CourierService, ICourierContract>(new WebHttpBinding(), "/");
+        });
 
         app.Run();
     }

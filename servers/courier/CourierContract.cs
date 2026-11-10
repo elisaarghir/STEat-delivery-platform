@@ -26,7 +26,7 @@ public class CourierDetails
 [DataContract]
 public class AvailabilityRequest
 {
-    [DataMember(Name = "available", IsRequired = true)] public bool Available { get; set; }
+    [DataMember(Name = "available")] public bool? Available { get; set; }
 }
 
 [ServiceContract]
