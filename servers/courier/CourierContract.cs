@@ -2,7 +2,7 @@ using CoreWCF;
 using CoreWCF.Web;
 using System.Runtime.Serialization;
 
-namespace courier;
+namespace CourierServer;
 
 [DataContract]
 public class Courier

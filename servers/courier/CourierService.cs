@@ -2,7 +2,7 @@ using CoreWCF;
 using CoreWCF.Web;
 using System.Net;
 
-namespace courier;
+namespace CourierServer;
 
 [ServiceBehavior(InstanceContextMode = InstanceContextMode.PerCall)]
 public class CourierService : ICourierContract

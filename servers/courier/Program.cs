@@ -1,6 +1,6 @@
 using CoreWCF;
 using CoreWCF.Configuration;
-using courier;
+using CourierServer;
 
 public class Program
 {

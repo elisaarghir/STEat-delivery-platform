@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 
-namespace courier;
+namespace CourierServer;
 
 public enum DeleteResult
 {
