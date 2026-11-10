@@ -1,5 +1,6 @@
 ﻿using CoreWCF;
 using CoreWCF.Web;
+using DeliveryService.Shared;
 using System.Runtime.Serialization;
 
 namespace DeliveryServer;
@@ -7,16 +8,10 @@ namespace DeliveryServer;
 [DataContract]
 public class DeliveryRequest
 {
-    [DataMember(Name = "userAddress")] public string UserAddress { get; set; } = "";
-    [DataMember(Name = "restaurantAddress")] public string RestaurantAddress { get; set; } = "";
-    [DataMember(Name = "currentPrice")] public double CurrentPrice { get; set; }
-}
-
-[DataContract]
-public class DeliveryReply
-{
-    [DataMember(Name = "status")] public string Status { get; set; } = "";
-    [DataMember(Name = "message")] public string Message { get; set; } = "";
+    [DataMember(Name = "items", IsRequired = true)] public List<QuoteItem> Items { get; set; } = [];
+    [DataMember(Name = "restaurantAddress", IsRequired = true)] public Address RestaurantAddress { get; set; } = new();
+    [DataMember(Name = "userAddress", IsRequired = true)] public Address UserAddress { get; set; } = new();
+    [DataMember(Name = "preparationTimeMinutes", IsRequired = true)] public int PreparationTimeMinutes { get; set; }
 }
 
 [ServiceContract]
@@ -28,5 +23,5 @@ public interface IDeliveryService
                RequestFormat = WebMessageFormat.Json,
                ResponseFormat = WebMessageFormat.Json,
                BodyStyle = WebMessageBodyStyle.Bare)]
-    DeliveryReply AskForDelivery(DeliveryRequest request);
+    Task<DeliveryQuote> AskForDelivery(DeliveryRequest request);
 }

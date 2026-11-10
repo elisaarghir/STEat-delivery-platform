@@ -1,0 +1,26 @@
+﻿using System.Runtime.Serialization;
+
+namespace DeliveryService.Shared
+{
+    [DataContract]
+    public class PricingRequest
+    {
+        [DataMember(Name = "legs", IsRequired = true)] public List<PricingLeg> Legs { get; set; } = [];
+        [DataMember(Name = "itemCount", IsRequired = true)] public int ItemCount { get; set; }
+        [DataMember(Name = "availableCouriers", IsRequired = true)] public int AvailableCouriers { get; set; }
+    }
+
+    [DataContract]
+    public class PricingLeg
+    {
+        [DataMember(Name = "type", IsRequired = true)] public string Type { get; set; } = "";
+        [DataMember(Name = "distance_meter", IsRequired = true)] public decimal DistanceMeters { get; set; }
+    }
+
+    [DataContract]
+    public class PricingReply
+    {
+        [DataMember(Name = "price")] public decimal Price { get; set; }
+        [DataMember(Name = "currency")] public string Currency { get; set; } = "EUR";
+    }
+}

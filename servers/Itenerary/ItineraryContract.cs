@@ -1,43 +1,18 @@
 using CoreWCF;
 using CoreWCF.Web;
+using DeliveryService.Shared;
+using System.Net;
 using System.Runtime.Serialization;
 using System.Text.Json.Serialization;
-namespace Itenerary
+
+namespace ItineraryServer
 {
-    [DataContract]
-    public class Position
-    {
-        
-        [DataMember(Name = "lat")]  [JsonPropertyName("lat")] public double Latitude  { get; set; }
-        [DataMember(Name = "long")] [JsonPropertyName("lng")] public double Longitude { get; set; }
-
-        public Position() { }
-
-        public Position(double latitude, double longitude) {
-            Latitude  = latitude;
-            Longitude = longitude;
-        }
-    }
 
     [DataContract]
-    public class Station
+    public class ItineraryRequest
     {
-        [DataMember(Name = "number")]               [JsonPropertyName("number")]               public int    Number              { get; set; }
-        [DataMember(Name = "name")]                 [JsonPropertyName("name")]                 public string Name               { get; set; } = string.Empty;
-        [DataMember(Name = "position")]             [JsonPropertyName("position")]             public Position Position          { get; set; } = new();
-        [DataMember(Name = "status")]               [JsonPropertyName("status")]               public string Status             { get; set; } = string.Empty;
-        [DataMember(Name = "available_bikes")]      [JsonPropertyName("available_bikes")]      public int    AvailableBikes     { get; set; }
-        [DataMember(Name = "available_bike_stands")][JsonPropertyName("available_bike_stands")]public int    AvailableBikeStands{ get; set; }
-    }
-
-    [DataContract]
-    public class RouteLeg
-    {
-        [DataMember(Name = "type")] public string Type { get; set; } = string.Empty;
-        [DataMember(Name = "distance_meter")] public double DistanceMeter { get; set; }
-        [DataMember(Name = "distance_sec")] public double DistanceSec { get; set; }
-        [DataMember(Name = "geometryGeoJson")] public string? GeometryGeoJson { get; set; }
-
+        [DataMember(Name = "origin", IsRequired = true)] public Address Origin { get; set; } = new();
+        [DataMember(Name = "destination", IsRequired = true)] public Address Destination { get; set; } = new();
     }
 
     [DataContract]
@@ -46,8 +21,19 @@ namespace Itenerary
         [DataMember(Name = "start_position")] public Station? StartStation { get; set; }
         [DataMember(Name = "end_position")] public Station? EndStation { get; set; }
         [DataMember(Name = "legs")] public List<RouteLeg> Legs { get; set; } = [];
-        [DataMember(Name = "totalDistanceMeters")] public double TotalDistanceMeters => Legs.Sum(l => l.DistanceMeter);
-        [DataMember(Name = "totalDistanceSeconds")] public double TotalDurationSeconds => Legs.Sum(l => l.DistanceSec);
+
+        // Plain properties (a get-only [DataMember] is rejected by the serializer): filled by FromLegs.
+        [DataMember(Name = "totalDistanceMeters")] public double TotalDistanceMeters { get; set; }
+        [DataMember(Name = "totalDistanceSeconds")] public double TotalDurationSeconds { get; set; }
+
+        public static ItineraryResponse FromLegs(List<RouteLeg> legs, Station? startStation = null, Station? endStation = null) => new()
+        {
+            StartStation = startStation,
+            EndStation = endStation,
+            Legs = legs,
+            TotalDistanceMeters = legs.Sum(l => l.DistanceMeter),
+            TotalDurationSeconds = legs.Sum(l => l.DistanceSec)
+        };
     }
 
     [ServiceContract]
@@ -55,19 +41,11 @@ namespace Itenerary
     {
         [OperationContract]
         [WebInvoke(Method = "POST",
-               UriTemplate = "/coords",
+               UriTemplate = "/itinerary",
                RequestFormat = WebMessageFormat.Json,
                ResponseFormat = WebMessageFormat.Json,
-               BodyStyle = WebMessageBodyStyle.Wrapped)]
-        Task<ItineraryResponse> GetItineraryByCoords(double originLat, double originLong,  double destlat, double destlong, string city);
-
-        [OperationContract]
-        [WebInvoke(Method = "POST",
-               UriTemplate = "/address",
-               RequestFormat = WebMessageFormat.Json,
-               ResponseFormat = WebMessageFormat.Json,
-               BodyStyle = WebMessageBodyStyle.Wrapped)]
-        Task<ItineraryResponse> GetItineraryByAddress(string originAdd, string destinationAdd, string city);
+               BodyStyle = WebMessageBodyStyle.Bare)]
+        Task<ItineraryResponse> GetItinerary(ItineraryRequest request);
 
     }
 }

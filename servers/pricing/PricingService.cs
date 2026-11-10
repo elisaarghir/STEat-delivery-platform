@@ -1,6 +1,6 @@
 using CoreWCF;
 
-namespace PricingServer;
+namespace pricing;
 
 [ServiceBehavior(InstanceContextMode = InstanceContextMode.PerCall)]
 public class PricingService : IPricingContract

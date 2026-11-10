@@ -2,7 +2,7 @@ using CoreWCF;
 using CoreWCF.Web;
 using System.Runtime.Serialization;
 
-namespace PricingServer;
+namespace pricing;
 
 [DataContract]
 public class PricingRequest
