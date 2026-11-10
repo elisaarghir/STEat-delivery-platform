@@ -1,6 +1,6 @@
 using CoreWCF;
 using CoreWCF.Configuration;
-using tracking;
+using TrackingServer;
 
 public class Program
 {

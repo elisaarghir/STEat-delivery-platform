@@ -2,7 +2,7 @@ using CoreWCF;
 using CoreWCF.Web;
 using System.Runtime.Serialization;
 
-namespace tracking;
+namespace TrackingServer;
 
 public static class TrackingStatus
 {

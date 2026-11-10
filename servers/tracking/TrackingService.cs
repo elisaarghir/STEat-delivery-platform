@@ -2,7 +2,7 @@ using CoreWCF;
 using CoreWCF.Web;
 using System.Net;
 
-namespace tracking;
+namespace TrackingServer;
 
 [ServiceBehavior(InstanceContextMode = InstanceContextMode.PerCall)]
 public class TrackingService : ITrackingContract

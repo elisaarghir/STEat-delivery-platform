@@ -1,4 +1,4 @@
-namespace tracking;
+namespace TrackingServer;
 
 public class TrackingCleanupService : BackgroundService
 {

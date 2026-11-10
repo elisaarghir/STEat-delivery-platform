@@ -1,7 +1,7 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 
-namespace tracking;
+namespace TrackingServer;
 
 public enum UpdateResult
 {

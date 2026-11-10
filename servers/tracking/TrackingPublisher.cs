@@ -4,7 +4,7 @@ using System.Runtime.Serialization.Json;
 using System.Text;
 using ISession = Apache.NMS.ISession;
 
-namespace tracking;
+namespace TrackingServer;
 
 public class TrackingPublisher : IDisposable
 {
