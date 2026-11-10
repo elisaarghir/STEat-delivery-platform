@@ -9,20 +9,20 @@ public interface ITrackingContract
 {
     [OperationContract]
     [WebInvoke(Method = "POST",
-               UriTemplate = "startTracking",
+               UriTemplate = "tracking",
                RequestFormat = WebMessageFormat.Json,
                ResponseFormat = WebMessageFormat.Json,
                BodyStyle = WebMessageBodyStyle.Bare)]
     DeliveryTracking StartTracking(StartTrackingRequest request);
 
     [OperationContract]
-    [WebGet(UriTemplate = "getTracking/{followId}",
+    [WebGet(UriTemplate = "tracking/{followId}",
             ResponseFormat = WebMessageFormat.Json)]
     DeliveryTracking GetTracking(string followId);
 
     [OperationContract]
     [WebInvoke(Method = "POST",
-               UriTemplate = "updatePosition/{followId}",
+               UriTemplate = "tracking/{followId}/position",
                RequestFormat = WebMessageFormat.Json,
                ResponseFormat = WebMessageFormat.Json,
                BodyStyle = WebMessageBodyStyle.Bare)]
@@ -30,7 +30,7 @@ public interface ITrackingContract
 
     [OperationContract]
     [WebInvoke(Method = "POST",
-               UriTemplate = "completeTracking/{followId}",
+               UriTemplate = "tracking/{followId}/complete",
                ResponseFormat = WebMessageFormat.Json,
                BodyStyle = WebMessageBodyStyle.Bare)]
     DeliveryTracking CompleteTracking(string followId);
