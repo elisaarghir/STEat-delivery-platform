@@ -53,4 +53,4 @@ public interface IProxyContract
     [WebGet(UriTemplate = "stations?city={city}",
             ResponseFormat = WebMessageFormat.Json)]
     Task<List<Station>> GetStations(string city);
-}
+}

@@ -1,7 +1,7 @@
 using CoreWCF;
 using CoreWCF.Configuration;
-using DeliveryServer;
-using proxy;
+
+namespace DeliveryServer;
 
 public class Program
 {
@@ -13,6 +13,7 @@ public class Program
             ?? throw new InvalidOperationException("URL:base is missing in appsettings.json");
 
         builder.WebHost.UseUrls(baseUrl);
+        builder.Services.AddTransient<DeliveryService>();
 
         builder.Services.AddServiceModelServices()
                         .AddServiceModelWebServices();

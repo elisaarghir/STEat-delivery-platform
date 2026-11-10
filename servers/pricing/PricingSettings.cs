@@ -1,4 +1,4 @@
-namespace PricingServer;
+namespace pricing;
 
 public class PricingSettings
 {
