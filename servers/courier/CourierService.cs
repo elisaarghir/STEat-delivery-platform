@@ -1,5 +1,6 @@
 using CoreWCF;
 using CoreWCF.Web;
+using DeliveryService.Shared;
 using System.Net;
 
 namespace CourierServer;
