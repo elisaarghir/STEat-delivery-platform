@@ -14,7 +14,7 @@ public enum UpdateResult
 public static class TrackingStore
 {
     private static readonly ConcurrentDictionary<Guid, DeliveryTracking> Trackings = new();
-    private static readonly ConcurrentDictionary<string, Guid> FollowIdByOrderId = new();
+    private static readonly Dictionary<string, Guid> FollowIdByOrderId = new();
     private static readonly object WriteLock = new();
 
     public static bool TryAdd(Guid followId, DeliveryTracking tracking)
@@ -74,7 +74,7 @@ public static class TrackingStore
             foreach (var entry in expired)
             {
                 Trackings.TryRemove(entry.Key, out _);
-                FollowIdByOrderId.TryRemove(entry.Value.OrderId, out _);
+                FollowIdByOrderId.Remove(entry.Value.OrderId);
             }
 
             return expired.Select(entry => entry.Value.FollowId).ToList();

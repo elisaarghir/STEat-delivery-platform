@@ -27,46 +27,42 @@ public class TrackingPublisher : IDisposable
 
     public void Publish(DeliveryTracking tracking)
     {
-        try
+        TryWithSession($"publish tracking {tracking.FollowId}", session =>
         {
-            lock (_sessionLock)
-            {
-                ISession session = GetSession();
-                using IMessageProducer producer = session.CreateProducer(session.GetTopic(TopicName(tracking.FollowId)));
-                producer.DeliveryMode = MsgDeliveryMode.NonPersistent;
-                producer.Send(session.CreateTextMessage(ToJson(tracking)));
-            }
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Could not publish tracking {FollowId} to ActiveMQ", tracking.FollowId);
-            Reset();
-        }
+            using IMessageProducer producer = session.CreateProducer(session.GetTopic(TopicName(tracking.FollowId)));
+            producer.DeliveryMode = MsgDeliveryMode.NonPersistent;
+            producer.Send(session.CreateTextMessage(ToJson(tracking)));
+        });
     }
 
     public bool DeleteTopic(string followId)
+    {
+        return TryWithSession($"delete topic {TopicName(followId)}",
+            session => session.DeleteDestination(session.GetTopic(TopicName(followId))));
+    }
+
+    public void Dispose()
+    {
+        Reset();
+    }
+
+    private bool TryWithSession(string operation, Action<ISession> action)
     {
         try
         {
             lock (_sessionLock)
             {
-                ISession session = GetSession();
-                session.DeleteDestination(session.GetTopic(TopicName(followId)));
+                action(GetSession());
             }
 
             return true;
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Could not delete topic {Topic} from ActiveMQ", TopicName(followId));
+            _logger.LogWarning(ex, "Could not {Operation} on ActiveMQ", operation);
             Reset();
             return false;
         }
-    }
-
-    public void Dispose()
-    {
-        Reset();
     }
 
     private ISession GetSession()
