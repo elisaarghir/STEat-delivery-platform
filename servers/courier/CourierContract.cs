@@ -34,25 +34,25 @@ public interface ICourierContract
 {
     [OperationContract]
     [WebInvoke(Method = "POST",
-               UriTemplate = "couriers",
+               UriTemplate = "createCourier",
                RequestFormat = WebMessageFormat.Json,
                ResponseFormat = WebMessageFormat.Json,
                BodyStyle = WebMessageBodyStyle.Bare)]
     Courier CreateCourier(CourierDetails details);
 
     [OperationContract]
-    [WebGet(UriTemplate = "couriers/{id}",
+    [WebGet(UriTemplate = "getCourier/{id}",
             ResponseFormat = WebMessageFormat.Json)]
     Courier GetCourier(string id);
 
     [OperationContract]
-    [WebGet(UriTemplate = "couriers?available={available}",
+    [WebGet(UriTemplate = "getCouriers?available={available}",
             ResponseFormat = WebMessageFormat.Json)]
     List<Courier> GetCouriers(string? available);
 
     [OperationContract]
     [WebInvoke(Method = "PUT",
-               UriTemplate = "couriers/{id}",
+               UriTemplate = "updateCourier/{id}",
                RequestFormat = WebMessageFormat.Json,
                ResponseFormat = WebMessageFormat.Json,
                BodyStyle = WebMessageBodyStyle.Bare)]
@@ -60,12 +60,12 @@ public interface ICourierContract
 
     [OperationContract]
     [WebInvoke(Method = "DELETE",
-               UriTemplate = "couriers/{id}")]
+               UriTemplate = "deleteCourier/{id}")]
     void DeleteCourier(string id);
 
     [OperationContract]
     [WebInvoke(Method = "POST",
-               UriTemplate = "couriers/{id}/availability",
+               UriTemplate = "setAvailability/{id}",
                RequestFormat = WebMessageFormat.Json,
                ResponseFormat = WebMessageFormat.Json,
                BodyStyle = WebMessageBodyStyle.Bare)]
