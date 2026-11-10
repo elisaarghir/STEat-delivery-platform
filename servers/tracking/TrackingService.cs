@@ -1,5 +1,6 @@
 using CoreWCF;
 using CoreWCF.Web;
+using DeliveryService.Shared;
 using System.Net;
 
 namespace TrackingServer;
@@ -54,14 +55,14 @@ public class TrackingService : ITrackingContract
     public DeliveryTracking UpdatePosition(string followId, Position position)
     {
         if (position == null
-            || position.Lat is not (>= -90 and <= 90)
-            || position.Lng is not (>= -180 and <= 180))
+            || position.Latitude is not (>= -90 and <= 90)
+            || position.Longitude is not (>= -180 and <= 180))
         {
-            throw Fail(HttpStatusCode.BadRequest, "lat must be between -90 and 90 and lng between -180 and 180.");
+            throw Fail(HttpStatusCode.BadRequest, "lat must be between -90 and 90 and long between -180 and 180.");
         }
 
         DeliveryTracking tracking = ApplyUpdate(followId, t => t.Position = position);
-        _logger.LogInformation("Tracking {FollowId} at ({Lat}, {Lng})", tracking.FollowId, position.Lat, position.Lng);
+        _logger.LogInformation("Tracking {FollowId} at ({Lat}, {Long})", tracking.FollowId, position.Latitude, position.Longitude);
         _publisher.Publish(tracking);
         return tracking;
     }

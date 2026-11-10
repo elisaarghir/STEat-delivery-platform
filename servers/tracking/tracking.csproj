@@ -13,4 +13,8 @@
     <PackageReference Include="CoreWCF.WebHttp" Version="1.9.1" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\shared\DeliveryService.Shared\DeliveryService.Shared.csproj" />
+  </ItemGroup>
+
 </Project>

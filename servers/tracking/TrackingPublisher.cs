@@ -1,5 +1,6 @@
 using Apache.NMS;
 using Apache.NMS.ActiveMQ;
+using DeliveryService.Shared;
 using System.Runtime.Serialization.Json;
 using System.Text;
 using ISession = Apache.NMS.ISession;
