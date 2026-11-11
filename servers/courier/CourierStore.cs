@@ -10,6 +10,15 @@ public enum DeleteResult
     HasActiveOrders
 }
 
+public enum AssignmentResult
+{
+    Done,
+    NotFound,
+    Unavailable,
+    AlreadyAssigned,
+    NotAssigned
+}
+
 public static class CourierStore
 {
     private static readonly ConcurrentDictionary<Guid, Courier> Couriers = new();
@@ -45,6 +54,50 @@ public static class CourierStore
             change(courier);
             courier.UpdatedAt = DateTime.UtcNow.ToString("o");
             return courier;
+        }
+    }
+
+    public static AssignmentResult AssignOrder(Guid id, string orderId, out Courier? courier)
+    {
+        lock (WriteLock)
+        {
+            if (!Couriers.TryGetValue(id, out courier))
+            {
+                return AssignmentResult.NotFound;
+            }
+
+            if (!courier.Available)
+            {
+                return AssignmentResult.Unavailable;
+            }
+
+            if (courier.CurrentOrderIds.Contains(orderId))
+            {
+                return AssignmentResult.AlreadyAssigned;
+            }
+
+            courier.CurrentOrderIds.Add(orderId);
+            courier.UpdatedAt = DateTime.UtcNow.ToString("o");
+            return AssignmentResult.Done;
+        }
+    }
+
+    public static AssignmentResult ReleaseOrder(Guid id, string orderId, out Courier? courier)
+    {
+        lock (WriteLock)
+        {
+            if (!Couriers.TryGetValue(id, out courier))
+            {
+                return AssignmentResult.NotFound;
+            }
+
+            if (!courier.CurrentOrderIds.Remove(orderId))
+            {
+                return AssignmentResult.NotAssigned;
+            }
+
+            courier.UpdatedAt = DateTime.UtcNow.ToString("o");
+            return AssignmentResult.Done;
         }
     }
 

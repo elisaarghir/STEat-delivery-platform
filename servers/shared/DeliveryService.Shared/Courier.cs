@@ -26,3 +26,9 @@ public class AvailabilityRequest
 {
     [DataMember(Name = "available")] public bool? Available { get; set; }
 }
+
+[DataContract]
+public class OrderAssignment
+{
+    [DataMember(Name = "orderId")] public string OrderId { get; set; } = "";
+}
