@@ -1,0 +1,20 @@
+using DeliveryService.Shared;
+
+namespace OrderServer;
+
+public class CourierClient : JsonServiceClient
+{
+    public CourierClient(HttpClient http) : base(http, "Courier")
+    {
+    }
+
+    public Task<Courier> AssignOrderAsync(string courierId, string orderId)
+    {
+        return PostAsync<Courier>($"couriers/{courierId}/orders/assign", new OrderAssignment { OrderId = orderId });
+    }
+
+    public Task<Courier> ReleaseOrderAsync(string courierId, string orderId)
+    {
+        return PostAsync<Courier>($"couriers/{courierId}/orders/release", new OrderAssignment { OrderId = orderId });
+    }
+}
