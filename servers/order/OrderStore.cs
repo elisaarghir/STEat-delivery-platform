@@ -25,9 +25,12 @@ public static class OrderStore
         return Orders.TryGetValue(id, out DeliveryOrder? order) ? order : null;
     }
 
-    public static List<DeliveryOrder> GetAll()
+    public static List<DeliveryOrder> GetAll(string? status)
     {
-        return Orders.Values.OrderBy(o => o.CreatedAt).ToList();
+        return Orders.Values
+            .Where(o => status == null || o.Status == status)
+            .OrderBy(o => o.CreatedAt)
+            .ToList();
     }
 
     public static UpdateResult ChangeStatus(Guid id, string expectedStatus, string newStatus, string? followId, out DeliveryOrder? order)

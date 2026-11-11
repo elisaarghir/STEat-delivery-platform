@@ -21,9 +21,9 @@ public interface IOrderContract
     DeliveryOrder GetOrder(string id);
 
     [OperationContract]
-    [WebGet(UriTemplate = "orders",
+    [WebGet(UriTemplate = "orders?status={status}",
             ResponseFormat = WebMessageFormat.Json)]
-    List<DeliveryOrder> GetAllOrders();
+    List<DeliveryOrder> GetOrders(string? status);
 
     [OperationContract]
     [WebInvoke(Method = "POST",

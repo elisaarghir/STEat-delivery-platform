@@ -55,9 +55,21 @@ public class OrderService : IOrderContract
             ?? throw Fail(HttpStatusCode.NotFound, $"Order '{id}' not found.");
     }
 
-    public List<DeliveryOrder> GetAllOrders()
+    public List<DeliveryOrder> GetOrders(string? status)
     {
-        return OrderStore.GetAll();
+        if (string.IsNullOrWhiteSpace(status))
+        {
+            return OrderStore.GetAll(null);
+        }
+
+        string normalized = status.Trim().ToUpperInvariant();
+        if (normalized is not (OrderStatus.Pending or OrderStatus.Accepted or OrderStatus.Delivered))
+        {
+            throw Fail(HttpStatusCode.BadRequest,
+                $"status must be {OrderStatus.Pending}, {OrderStatus.Accepted} or {OrderStatus.Delivered}.");
+        }
+
+        return OrderStore.GetAll(normalized);
     }
 
     public DeliveryOrder AcceptOrder(string id, string followId)
