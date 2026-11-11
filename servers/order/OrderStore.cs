@@ -1,6 +1,7 @@
+using DeliveryService.Shared;
 using System.Collections.Concurrent;
 
-namespace order;
+namespace OrderServer;
 
 public enum UpdateResult
 {

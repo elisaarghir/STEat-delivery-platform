@@ -1,6 +1,6 @@
 using CoreWCF;
 using CoreWCF.Configuration;
-using order;
+using OrderServer;
 
 public class Program
 {

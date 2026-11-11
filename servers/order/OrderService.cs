@@ -1,8 +1,9 @@
 using CoreWCF;
 using CoreWCF.Web;
+using DeliveryService.Shared;
 using System.Net;
 
-namespace order;
+namespace OrderServer;
 
 [ServiceBehavior(InstanceContextMode = InstanceContextMode.PerCall)]
 public class OrderService : IOrderContract

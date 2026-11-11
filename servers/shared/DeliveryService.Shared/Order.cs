@@ -7,6 +7,13 @@ using System.Threading.Tasks;
 
 namespace DeliveryService.Shared
 {
+    public static class OrderStatus
+    {
+        public const string Pending = "PENDING";
+        public const string Accepted = "ACCEPTED";
+        public const string Delivered = "DELIVERED";
+    }
+
     [DataContract]
     public class DeliveryOrder
     {
