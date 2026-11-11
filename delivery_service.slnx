@@ -9,5 +9,6 @@
     <Project Path="servers/proxy/proxy.csproj" />
     <Project Path="servers/quote/quote.csproj" Id="c7b67c38-5546-4d98-9037-4f4e317b67e2" />
     <Project Path="servers/shared/DeliveryService.Shared/DeliveryService.Shared.csproj" Id="73e5e507-7e39-4970-af45-145e5ab3cdd6" />
+    <Project Path="servers/tracking/tracking.csproj" />
   </Folder>
 </Solution>

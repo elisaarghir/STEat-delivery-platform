@@ -6,6 +6,7 @@
     "itinerary/itinerary.exe",
     "order/order.exe",
     "quote/quote.exe",
-    "core/core.exe"
+    "core/core.exe",
+    "tracking/tracking.exe"
   ]
 }
