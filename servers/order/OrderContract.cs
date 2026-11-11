@@ -38,5 +38,5 @@ public interface IOrderContract
                UriTemplate = "orders/{id}/deliver",
                ResponseFormat = WebMessageFormat.Json,
                BodyStyle = WebMessageBodyStyle.Bare)]
-    DeliveryOrder DeliverOrder(string id);
+    Task<DeliveryOrder> DeliverOrder(string id);
 }

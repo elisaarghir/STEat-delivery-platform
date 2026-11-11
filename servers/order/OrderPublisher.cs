@@ -38,6 +38,11 @@ public class OrderPublisher : IDisposable
         Publish(JobsTopic, new OrderEvent { Type = OrderEventType.JobTaken, Order = order });
     }
 
+    public void PublishDelivered(DeliveryOrder order)
+    {
+        Publish(OrderTopic(order.Id), new OrderEvent { Type = OrderEventType.Delivered, Order = order });
+    }
+
     public void Dispose()
     {
         Reset();

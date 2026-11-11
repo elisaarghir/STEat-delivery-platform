@@ -100,7 +100,7 @@ public class OrderService : IOrderContract
         DeliveryOrder order;
         try
         {
-            order = ChangeStatus(id, OrderStatus.Pending, OrderStatus.Accepted, o => o.CourierId = courierId);
+            order = ChangeStatus(guid, OrderStatus.Pending, OrderStatus.Accepted, o => o.CourierId = courierId);
         }
         catch
         {
@@ -126,9 +126,36 @@ public class OrderService : IOrderContract
         return order;
     }
 
-    public DeliveryOrder DeliverOrder(string id)
+    public async Task<DeliveryOrder> DeliverOrder(string id)
     {
-        return ChangeStatus(id, OrderStatus.Accepted, OrderStatus.Delivered, null);
+        Guid guid = ParseId(id);
+        DeliveryOrder order = ChangeStatus(guid, OrderStatus.Accepted, OrderStatus.Delivered,
+            o => o.DeliveredAt = DateTime.UtcNow.ToString("o"));
+
+        if (order.FollowId != null)
+        {
+            try
+            {
+                await _tracking.CompleteTrackingAsync(order.FollowId);
+            }
+            catch (WebFaultException<string> ex) when (ex.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Conflict)
+            {
+                _logger.LogWarning("Tracking {FollowId} could not be completed: {Reason}", order.FollowId, ex.Detail);
+            }
+            catch
+            {
+                OrderStore.ChangeStatus(guid, OrderStatus.Delivered, OrderStatus.Accepted, o => o.DeliveredAt = null, out _);
+                throw;
+            }
+        }
+
+        if (order.CourierId != null)
+        {
+            await ReleaseCourierAsync(order.CourierId, order.Id);
+        }
+
+        _publisher.PublishDelivered(order);
+        return order;
     }
 
     private async Task ReleaseCourierAsync(string courierId, string orderId)
@@ -143,10 +170,9 @@ public class OrderService : IOrderContract
         }
     }
 
-    private DeliveryOrder ChangeStatus(string id, string expectedStatus, string newStatus, Action<DeliveryOrder>? change)
+    private DeliveryOrder ChangeStatus(Guid id, string expectedStatus, string newStatus, Action<DeliveryOrder>? change)
     {
-        Guid guid = ParseId(id);
-        UpdateResult result = OrderStore.ChangeStatus(guid, expectedStatus, newStatus, change, out DeliveryOrder? order);
+        UpdateResult result = OrderStore.ChangeStatus(id, expectedStatus, newStatus, change, out DeliveryOrder? order);
 
         if (result == UpdateResult.NotFound || order == null)
         {

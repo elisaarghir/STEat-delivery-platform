@@ -26,6 +26,7 @@ namespace DeliveryService.Shared
         [DataMember(Name = "courierId")] public string? CourierId { get; set; }
         [DataMember(Name = "followId")] public string? FollowId { get; set; }
         [DataMember(Name = "createdAt")] public string CreatedAt { get; set; } = "";
+        [DataMember(Name = "deliveredAt")] public string? DeliveredAt { get; set; }
     }
 
     [DataContract]
@@ -48,6 +49,7 @@ namespace DeliveryService.Shared
         public const string NewJob = "NEW_JOB";
         public const string JobTaken = "JOB_TAKEN";
         public const string JobAccepted = "JOB_ACCEPTED";
+        public const string Delivered = "DELIVERED";
     }
 
     [DataContract]
