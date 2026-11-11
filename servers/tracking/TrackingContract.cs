@@ -22,7 +22,7 @@ public interface ITrackingContract
 
     [OperationContract]
     [WebInvoke(Method = "POST",
-               UriTemplate = "tracking/{followId}/position",
+               UriTemplate = "tracking/{followId}/position/update",
                RequestFormat = WebMessageFormat.Json,
                ResponseFormat = WebMessageFormat.Json,
                BodyStyle = WebMessageBodyStyle.Bare)]
