@@ -2,6 +2,7 @@
   <Folder Name="/Éléments de solution/">
     <File Path=".gitIgnore" />
     <Project Path="servers/core/core.csproj" Id="7f774398-2294-4bd2-af8d-dc4d53ee52d2" />
+    <Project Path="servers/courier/courier.csproj" />
     <Project Path="servers/Itenerary/Itinerary.csproj" Id="7c86d344-529c-4ec0-a8cd-fcecaa542f0d" DisplayName="itinerary" />
     <Project Path="servers/order/order.csproj" Id="18bf1228-2694-45f9-bcd7-7a922f5c013d" />
     <Project Path="servers/pricing/pricing.csproj" />
