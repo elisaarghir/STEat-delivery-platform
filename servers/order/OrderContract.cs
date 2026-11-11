@@ -30,8 +30,8 @@ public interface IOrderContract
                UriTemplate = "orders/{id}/accept",
                RequestFormat = WebMessageFormat.Json,
                ResponseFormat = WebMessageFormat.Json,
-               BodyStyle = WebMessageBodyStyle.WrappedRequest)]
-    DeliveryOrder AcceptOrder(string id, string followId);
+               BodyStyle = WebMessageBodyStyle.Bare)]
+    Task<DeliveryOrder> AcceptOrder(string id, AcceptOrderRequest request);
 
     [OperationContract]
     [WebInvoke(Method = "POST",

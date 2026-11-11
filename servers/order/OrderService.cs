@@ -9,11 +9,15 @@ namespace OrderServer;
 public class OrderService : IOrderContract
 {
     private readonly OrderPublisher _publisher;
+    private readonly CourierClient _couriers;
+    private readonly TrackingClient _tracking;
     private readonly ILogger<OrderService> _logger;
 
-    public OrderService(OrderPublisher publisher, ILogger<OrderService> logger)
+    public OrderService(OrderPublisher publisher, CourierClient couriers, TrackingClient tracking, ILogger<OrderService> logger)
     {
         _publisher = publisher;
+        _couriers = couriers;
+        _tracking = tracking;
         _logger = logger;
     }
 
@@ -75,14 +79,51 @@ public class OrderService : IOrderContract
         return OrderStore.GetAll(normalized);
     }
 
-    public DeliveryOrder AcceptOrder(string id, string followId)
+    public async Task<DeliveryOrder> AcceptOrder(string id, AcceptOrderRequest request)
     {
-        if (string.IsNullOrWhiteSpace(followId))
+        Guid guid = ParseId(id);
+        if (request == null || !Guid.TryParse(request.CourierId, out Guid courierGuid))
         {
-            throw Fail(HttpStatusCode.BadRequest, "followId is required.");
+            throw Fail(HttpStatusCode.BadRequest, "courierId is required and must be a valid courier id.");
         }
 
-        return ChangeStatus(id, OrderStatus.Pending, OrderStatus.Accepted, followId);
+        string courierId = courierGuid.ToString();
+        DeliveryOrder current = OrderStore.GetById(guid)
+            ?? throw Fail(HttpStatusCode.NotFound, $"Order '{id}' not found.");
+        if (current.Status != OrderStatus.Pending)
+        {
+            throw Fail(HttpStatusCode.Conflict, $"Order '{id}' is {current.Status}, it can no longer be accepted.");
+        }
+
+        await _couriers.AssignOrderAsync(courierId, current.Id);
+
+        DeliveryOrder order;
+        try
+        {
+            order = ChangeStatus(id, OrderStatus.Pending, OrderStatus.Accepted, o => o.CourierId = courierId);
+        }
+        catch
+        {
+            await ReleaseCourierAsync(courierId, current.Id);
+            throw;
+        }
+
+        DeliveryTracking tracking;
+        try
+        {
+            tracking = await _tracking.StartTrackingAsync(order.Id);
+        }
+        catch
+        {
+            OrderStore.ChangeStatus(guid, OrderStatus.Accepted, OrderStatus.Pending, o => o.CourierId = null, out _);
+            await ReleaseCourierAsync(courierId, order.Id);
+            throw;
+        }
+
+        OrderStore.Update(guid, o => o.FollowId = tracking.FollowId);
+        _logger.LogInformation("Order {Id} accepted by courier {CourierId}, followId {FollowId}", order.Id, courierId, tracking.FollowId);
+        _publisher.PublishJobAccepted(order);
+        return order;
     }
 
     public DeliveryOrder DeliverOrder(string id)
@@ -90,10 +131,22 @@ public class OrderService : IOrderContract
         return ChangeStatus(id, OrderStatus.Accepted, OrderStatus.Delivered, null);
     }
 
-    private DeliveryOrder ChangeStatus(string id, string expectedStatus, string newStatus, string? followId)
+    private async Task ReleaseCourierAsync(string courierId, string orderId)
+    {
+        try
+        {
+            await _couriers.ReleaseOrderAsync(courierId, orderId);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not release order {OrderId} from courier {CourierId}", orderId, courierId);
+        }
+    }
+
+    private DeliveryOrder ChangeStatus(string id, string expectedStatus, string newStatus, Action<DeliveryOrder>? change)
     {
         Guid guid = ParseId(id);
-        UpdateResult result = OrderStore.ChangeStatus(guid, expectedStatus, newStatus, followId, out DeliveryOrder? order);
+        UpdateResult result = OrderStore.ChangeStatus(guid, expectedStatus, newStatus, change, out DeliveryOrder? order);
 
         if (result == UpdateResult.NotFound || order == null)
         {

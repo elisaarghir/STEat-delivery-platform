@@ -25,9 +25,17 @@ public class OrderPublisher : IDisposable
         _factory = new ConnectionFactory(brokerUri);
     }
 
+    public static string OrderTopic(string orderId) => $"order.{orderId}";
+
     public void PublishNewJob(DeliveryOrder order)
     {
         Publish(JobsTopic, new OrderEvent { Type = OrderEventType.NewJob, Order = order });
+    }
+
+    public void PublishJobAccepted(DeliveryOrder order)
+    {
+        Publish(OrderTopic(order.Id), new OrderEvent { Type = OrderEventType.JobAccepted, Order = order });
+        Publish(JobsTopic, new OrderEvent { Type = OrderEventType.JobTaken, Order = order });
     }
 
     public void Dispose()

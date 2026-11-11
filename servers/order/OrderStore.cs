@@ -33,7 +33,7 @@ public static class OrderStore
             .ToList();
     }
 
-    public static UpdateResult ChangeStatus(Guid id, string expectedStatus, string newStatus, string? followId, out DeliveryOrder? order)
+    public static UpdateResult ChangeStatus(Guid id, string expectedStatus, string newStatus, Action<DeliveryOrder>? change, out DeliveryOrder? order)
     {
         lock (UpdateLock)
         {
@@ -48,12 +48,19 @@ public static class OrderStore
             }
 
             order.Status = newStatus;
-            if (followId != null)
-            {
-                order.FollowId = followId;
-            }
-
+            change?.Invoke(order);
             return UpdateResult.Updated;
+        }
+    }
+
+    public static void Update(Guid id, Action<DeliveryOrder> change)
+    {
+        lock (UpdateLock)
+        {
+            if (Orders.TryGetValue(id, out DeliveryOrder? order))
+            {
+                change(order);
+            }
         }
     }
 }

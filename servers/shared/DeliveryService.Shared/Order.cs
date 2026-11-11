@@ -23,6 +23,7 @@ namespace DeliveryService.Shared
         [DataMember(Name = "distance")] public double Distance { get; set; }
         [DataMember(Name = "price")] public double Price { get; set; }
         [DataMember(Name = "status")] public string Status { get; set; } = "";
+        [DataMember(Name = "courierId")] public string? CourierId { get; set; }
         [DataMember(Name = "followId")] public string? FollowId { get; set; }
         [DataMember(Name = "createdAt")] public string CreatedAt { get; set; } = "";
     }
@@ -36,9 +37,17 @@ namespace DeliveryService.Shared
         [DataMember(Name = "price")] public double Price { get; set; }
     }
 
+    [DataContract]
+    public class AcceptOrderRequest
+    {
+        [DataMember(Name = "courierId")] public string CourierId { get; set; } = "";
+    }
+
     public static class OrderEventType
     {
         public const string NewJob = "NEW_JOB";
+        public const string JobTaken = "JOB_TAKEN";
+        public const string JobAccepted = "JOB_ACCEPTED";
     }
 
     [DataContract]
