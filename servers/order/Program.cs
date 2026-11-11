@@ -15,6 +15,7 @@ public class Program
 
         builder.Services.AddServiceModelServices()
                         .AddServiceModelWebServices();
+        builder.Services.AddSingleton<OrderPublisher>();
         builder.Services.AddTransient<OrderService>();
 
         var app = builder.Build();

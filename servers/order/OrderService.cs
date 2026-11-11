@@ -8,10 +8,12 @@ namespace OrderServer;
 [ServiceBehavior(InstanceContextMode = InstanceContextMode.PerCall)]
 public class OrderService : IOrderContract
 {
+    private readonly OrderPublisher _publisher;
     private readonly ILogger<OrderService> _logger;
 
-    public OrderService(ILogger<OrderService> logger)
+    public OrderService(OrderPublisher publisher, ILogger<OrderService> logger)
     {
+        _publisher = publisher;
         _logger = logger;
     }
 
@@ -44,6 +46,7 @@ public class OrderService : IOrderContract
         OrderStore.Save(id, order);
         _logger.LogInformation("Order {Id} created: {Restaurant} -> {User}, price {Price}",
             order.Id, order.RestaurantAddress, order.UserAddress, order.Price);
+        _publisher.PublishNewJob(order);
 
         return order;
     }

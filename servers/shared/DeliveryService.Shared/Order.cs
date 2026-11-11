@@ -35,4 +35,16 @@ namespace DeliveryService.Shared
         [DataMember(Name = "distance")] public double Distance { get; set; }
         [DataMember(Name = "price")] public double Price { get; set; }
     }
+
+    public static class OrderEventType
+    {
+        public const string NewJob = "NEW_JOB";
+    }
+
+    [DataContract]
+    public class OrderEvent
+    {
+        [DataMember(Name = "type")] public string Type { get; set; } = "";
+        [DataMember(Name = "order")] public DeliveryOrder Order { get; set; } = new();
+    }
 }
