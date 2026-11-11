@@ -43,6 +43,12 @@ public class OrderPublisher : IDisposable
         Publish(OrderTopic(order.Id), new OrderEvent { Type = OrderEventType.Delivered, Order = order });
     }
 
+    public bool DeleteOrderTopic(string orderId)
+    {
+        return TryWithSession($"delete topic {OrderTopic(orderId)}",
+            session => session.DeleteDestination(session.GetTopic(OrderTopic(orderId))));
+    }
+
     public void Dispose()
     {
         Reset();
@@ -50,20 +56,30 @@ public class OrderPublisher : IDisposable
 
     private void Publish(string topic, OrderEvent orderEvent)
     {
+        TryWithSession($"publish {orderEvent.Type} for order {orderEvent.Order.Id} on {topic}", session =>
+        {
+            using IMessageProducer producer = session.CreateProducer(session.GetTopic(topic));
+            producer.DeliveryMode = MsgDeliveryMode.NonPersistent;
+            producer.Send(session.CreateTextMessage(ToJson(orderEvent)));
+        });
+    }
+
+    private bool TryWithSession(string operation, Action<ISession> action)
+    {
         try
         {
             lock (_sessionLock)
             {
-                ISession session = GetSession();
-                using IMessageProducer producer = session.CreateProducer(session.GetTopic(topic));
-                producer.DeliveryMode = MsgDeliveryMode.NonPersistent;
-                producer.Send(session.CreateTextMessage(ToJson(orderEvent)));
+                action(GetSession());
             }
+
+            return true;
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Could not publish {Type} for order {Id} on {Topic}", orderEvent.Type, orderEvent.Order.Id, topic);
+            _logger.LogWarning(ex, "Could not {Operation} on ActiveMQ", operation);
             Reset();
+            return false;
         }
     }
 

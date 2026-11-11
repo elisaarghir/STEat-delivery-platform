@@ -155,6 +155,7 @@ public class OrderService : IOrderContract
         }
 
         _publisher.PublishDelivered(order);
+        OrderStore.MarkTopicForCleanup(order.Id);
         return order;
     }
 

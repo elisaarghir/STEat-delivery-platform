@@ -33,6 +33,7 @@ public class Program
 
         builder.Services.AddSingleton<OrderPublisher>();
         builder.Services.AddTransient<OrderService>();
+        builder.Services.AddHostedService<OrderCleanupService>();
 
         var app = builder.Build();
 

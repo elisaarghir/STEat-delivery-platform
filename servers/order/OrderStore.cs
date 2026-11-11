@@ -13,6 +13,7 @@ public enum UpdateResult
 public static class OrderStore
 {
     private static readonly ConcurrentDictionary<Guid, DeliveryOrder> Orders = new();
+    private static readonly ConcurrentDictionary<string, DateTime> TopicsToClean = new();
     private static readonly object UpdateLock = new();
 
     public static void Save(Guid id, DeliveryOrder order)
@@ -51,6 +52,26 @@ public static class OrderStore
             change?.Invoke(order);
             return UpdateResult.Updated;
         }
+    }
+
+    public static void MarkTopicForCleanup(string orderId)
+    {
+        TopicsToClean[orderId] = DateTime.UtcNow;
+    }
+
+    public static List<string> TakeTopicsDeliveredBefore(DateTime cutoffUtc)
+    {
+        List<string> expired = TopicsToClean
+            .Where(entry => entry.Value < cutoffUtc)
+            .Select(entry => entry.Key)
+            .ToList();
+
+        foreach (string orderId in expired)
+        {
+            TopicsToClean.TryRemove(orderId, out _);
+        }
+
+        return expired;
     }
 
     public static void Update(Guid id, Action<DeliveryOrder> change)
