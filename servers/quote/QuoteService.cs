@@ -1,6 +1,8 @@
 ﻿using CoreWCF;
+using CoreWCF.Web;
 using DeliveryService.Shared;
 using Microsoft.Extensions.Configuration;
+using System.Net;
 using System.Runtime.Serialization.Json;
 using System.Text;
 using System.Text.Json;
@@ -9,8 +11,7 @@ namespace QuoteServer;
 
 public static class QuoteConfig
 {
-    // Fixed for now: there are always 5 available couriers.
-    public const int AvailableCouriers = 5;
+    public const int FallbackAvailableCouriers = 1;
 }
 
 [ServiceBehavior(InstanceContextMode = InstanceContextMode.PerCall, IncludeExceptionDetailInFaults = true)] // TODO: remove IncludeExceptionDetailInFaults once debugged
@@ -22,6 +23,8 @@ public class QuoteService : IQuoteContract
 
     private readonly Uri _itineraryUrl;
     private readonly Uri _pricingUrl;
+    private readonly Uri _courierUrl;
+    private readonly TimeSpan _validity;
 
     public QuoteService(IConfiguration configuration)
     {
@@ -29,6 +32,8 @@ public class QuoteService : IQuoteContract
         {
             _itineraryUrl = GetUrl(configuration, "Services:ItineraryUrl");
             _pricingUrl = GetUrl(configuration, "Services:PricingUrl");
+            _courierUrl = GetUrl(configuration, "Services:CourierUrl");
+            _validity = TimeSpan.FromMinutes(configuration.GetValue("Quote:ValidityMinutes", 10.0));
         }
         catch (Exception ex)
         {
@@ -46,16 +51,20 @@ public class QuoteService : IQuoteContract
         var legs = await GetLegsAsync(request.RestaurantAddress, request.UserAddress);
         var distanceMeters = legs.Sum(l => l.DistanceMeter);
         var durationSeconds = legs.Sum(l => l.DurationSec);
+        var availableCouriers = await GetAvailableCouriersAsync();
 
         var pricing = await PostAsync<PricingRequest, PricingReply>(_pricingUrl, new PricingRequest
         {
             Legs = legs.Select(l => new PricingLeg { Type = l.Type, DistanceMeters = (decimal)l.DistanceMeter }).ToList(),
             ItemCount = request.Items.Sum(i => i.Quantity),
-            AvailableCouriers = QuoteConfig.AvailableCouriers
+            AvailableCouriers = availableCouriers
         });
 
         // Delivery time = preparation + route duration.
         var estimatedMinutes = (int)Math.Ceiling(request.PreparationTimeMinutes + durationSeconds / 60.0);
+
+        var now = DateTime.UtcNow;
+        var validUntil = now + _validity;
 
         var quote = new DeliveryQuote
         {
@@ -64,10 +73,37 @@ public class QuoteService : IQuoteContract
             Currency = pricing.Currency,
             EstimatedDeliveryMinutes = estimatedMinutes,
             DistanceMeters = distanceMeters,
-            CreatedAt = DateTime.UtcNow.ToString("o")
+            RestaurantAddress = request.RestaurantAddress,
+            UserAddress = request.UserAddress,
+            CreatedAt = now.ToString("o"),
+            ValidUntil = validUntil.ToString("o")
         };
 
+        QuoteStore.RemoveExpiredBefore(now - _validity);
+        QuoteStore.Save(quote, validUntil);
         return quote;
+    }
+
+    public DeliveryQuote GetQuote(string id)
+    {
+        var entry = QuoteStore.Get(id)
+            ?? throw new WebFaultException<string>($"Quote '{id}' not found.", HttpStatusCode.NotFound);
+
+        if (entry.ValidUntil < DateTime.UtcNow)
+            throw new WebFaultException<string>($"Quote '{id}' expired at {entry.Quote.ValidUntil}.", HttpStatusCode.Gone);
+
+        return entry.Quote;
+    }
+
+    public DeliveryQuote AcceptQuote(string id)
+    {
+        return QuoteStore.Accept(id, out var quote) switch
+        {
+            AcceptResult.NotFound => throw new WebFaultException<string>($"Quote '{id}' not found.", HttpStatusCode.NotFound),
+            AcceptResult.Expired => throw new WebFaultException<string>($"Quote '{id}' has expired, ask for a new quote.", HttpStatusCode.Gone),
+            AcceptResult.AlreadyAccepted => throw new WebFaultException<string>($"Quote '{id}' was already accepted.", HttpStatusCode.Conflict),
+            _ => quote!
+        };
     }
 
     private static Uri GetUrl(IConfiguration configuration, string key) =>
@@ -102,6 +138,21 @@ public class QuoteService : IQuoteContract
                 l.GetProperty("distance_meter").GetDouble(),
                 l.GetProperty("distance_sec").GetDouble()))
             .ToList();
+    }
+
+    private async Task<int> GetAvailableCouriersAsync()
+    {
+        try
+        {
+            await using var reply = await Http.GetStreamAsync(new Uri(_courierUrl, "couriers?available=true"));
+            var couriers = (List<Courier>)new DataContractJsonSerializer(typeof(List<Courier>)).ReadObject(reply)!;
+            return couriers.Count;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[Quote] Courier service unavailable, using {QuoteConfig.FallbackAvailableCouriers} available courier(s): {ex.Message}");
+            return QuoteConfig.FallbackAvailableCouriers;
+        }
     }
 
     private static async Task<TResponse> PostAsync<TRequest, TResponse>(Uri url, TRequest body)

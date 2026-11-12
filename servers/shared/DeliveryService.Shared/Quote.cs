@@ -31,6 +31,9 @@ namespace DeliveryService.Shared
         [DataMember(Name = "currency")] public string Currency { get; set; } = "EUR";
         [DataMember(Name = "estimatedDeliveryMinutes")] public int EstimatedDeliveryMinutes { get; set; }
         [DataMember(Name = "distanceMeters")] public double DistanceMeters { get; set; }
+        [DataMember(Name = "restaurantAddress")] public Address RestaurantAddress { get; set; } = new();
+        [DataMember(Name = "userAddress")] public Address UserAddress { get; set; } = new();
         [DataMember(Name = "createdAt")] public string CreatedAt { get; set; } = "";
+        [DataMember(Name = "validUntil")] public string ValidUntil { get; set; } = "";
     }
 }
