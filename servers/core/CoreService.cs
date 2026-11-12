@@ -1,4 +1,5 @@
 ﻿using CoreWCF;
+using CoreWCF.Web;
 using DeliveryService.Shared;
 using Microsoft.Extensions.Configuration;
 using System.Runtime.Serialization.Json;
@@ -42,14 +43,14 @@ public class DeliveryService : IDeliveryService
             });
 
             // 2. Ask the order service to create the order from that quote.
-            Uri newOrderEndpoint = new Uri(_ordersUrl, "orders");
-            await PostAsync<NewOrderRequest, DeliveryOrder>(newOrderEndpoint, new NewOrderRequest
-            {
-                UserAddress = request.UserAddress.ToString(),
-                RestaurantAddress = request.RestaurantAddress.ToString(),
-                Distance = quote.DistanceMeters,
-                Price = (double)quote.Price
-            });
+            // Uri newOrderEndpoint = new Uri(_ordersUrl, "orders");
+            // await PostAsync<NewOrderRequest, DeliveryOrder>(newOrderEndpoint, new NewOrderRequest
+            // {
+            //     UserAddress = request.UserAddress.ToString(),
+            //     RestaurantAddress = request.RestaurantAddress.ToString(),
+            //     Distance = quote.DistanceMeters,
+            //     Price = (double)quote.Price
+            // });
 
             // 3. Return the quote to the client.
             return quote;
@@ -59,6 +60,24 @@ public class DeliveryService : IDeliveryService
             Console.WriteLine($"[Core] AskForDelivery failed: {ex}");
             throw;
         }
+    }
+
+    public async Task<DeliveryOrder> AcceptQuote(string quoteId)
+    {
+        using var response = await Http.PostAsync(new Uri(_quoteUrl, $"quotes/{quoteId}/accept"), null);
+        if (!response.IsSuccessStatusCode)
+            throw new WebFaultException<string>((await response.Content.ReadAsStringAsync()).Trim('"'), response.StatusCode);
+
+        await using var reply = await response.Content.ReadAsStreamAsync();
+        var quote = (DeliveryQuote)new DataContractJsonSerializer(typeof(DeliveryQuote)).ReadObject(reply)!;
+
+        return await PostAsync<NewOrderRequest, DeliveryOrder>(new Uri(_ordersUrl, "orders"), new NewOrderRequest
+        {
+            UserAddress = quote.UserAddress.ToString(),
+            RestaurantAddress = quote.RestaurantAddress.ToString(),
+            Distance = quote.DistanceMeters,
+            Price = (double)quote.Price
+        });
     }
 
     private static Uri GetUrl(IConfiguration configuration, string key) =>

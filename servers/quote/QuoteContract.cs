@@ -15,4 +15,16 @@ public interface IQuoteContract
                ResponseFormat = WebMessageFormat.Json,
                BodyStyle = WebMessageBodyStyle.Bare)]
     Task<DeliveryQuote> CreateQuote(QuoteRequest request);
+
+    [OperationContract]
+    [WebGet(UriTemplate = "quotes/{id}",
+            ResponseFormat = WebMessageFormat.Json)]
+    DeliveryQuote GetQuote(string id);
+
+    [OperationContract]
+    [WebInvoke(Method = "POST",
+               UriTemplate = "quotes/{id}/accept",
+               ResponseFormat = WebMessageFormat.Json,
+               BodyStyle = WebMessageBodyStyle.Bare)]
+    DeliveryQuote AcceptQuote(string id);
 }

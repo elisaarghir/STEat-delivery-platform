@@ -24,4 +24,11 @@ public interface IDeliveryService
                ResponseFormat = WebMessageFormat.Json,
                BodyStyle = WebMessageBodyStyle.Bare)]
     Task<DeliveryQuote> AskForDelivery(DeliveryRequest request);
+
+    [OperationContract]
+    [WebInvoke(Method = "POST",
+               UriTemplate = "quotes/{quoteId}/accept",
+               ResponseFormat = WebMessageFormat.Json,
+               BodyStyle = WebMessageBodyStyle.Bare)]
+    Task<DeliveryOrder> AcceptQuote(string quoteId);
 }
