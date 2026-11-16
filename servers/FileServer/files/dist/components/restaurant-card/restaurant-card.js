@@ -1,6 +1,6 @@
 const cardContent = `
   <template>
-  <link rel="stylesheet" href="restaurant-card/restaurant-card.css">
+  <link rel="stylesheet" href="components/restaurant-card/restaurant-card.css">
     <div class="card">
       <div class="title">
         <span class="label">Restaurant</span>
