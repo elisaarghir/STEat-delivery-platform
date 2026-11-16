@@ -44,6 +44,9 @@ namespace DeliveryService.Shared
         [DataMember(Name = "estimatedDeliveryMinutes")] public int EstimatedDeliveryMinutes { get; set; }
     }
 
+    //the file seen by the delivery person when he requests details about the job
+    //to see if he can take more deliveries
+
     [DataContract]
     public class JobDetails
     {
@@ -60,6 +63,8 @@ namespace DeliveryService.Shared
     public class AcceptOrderRequest
     {
         [DataMember(Name = "courierId")] public string CourierId { get; set; } = "";
+        [DataMember(Name = "lat")] public double Lat { get; set; }
+        [DataMember(Name = "long")] public double Long { get; set; }
     }
 
     public static class OrderEventType

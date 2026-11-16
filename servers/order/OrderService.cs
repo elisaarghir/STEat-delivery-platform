@@ -158,6 +158,12 @@ public class OrderService : IOrderContract
             throw Fail(HttpStatusCode.Conflict, $"Order '{id}' is {current.Status}, it can no longer be accepted.");
         }
 
+        JobDetails details = await GetJobDetails(id, courierId, request.Lat, request.Long);
+        if (!details.CanAccept)
+        {
+            throw Fail(HttpStatusCode.Conflict, details.Reason);
+        }
+
         await _couriers.AssignOrderAsync(courierId, current.Id);
 
         DeliveryOrder order;
