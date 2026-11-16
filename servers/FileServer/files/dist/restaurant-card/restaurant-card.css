@@ -1,0 +1,112 @@
+:host {
+    --yellow: #FFD60A;
+    --red: #FF3B30;
+    --pink: #FF69B4;
+    --light-blue: #ADD8E6;
+
+    --font-body: 'Space Grotesk', -apple-system, sans-serif;
+    --font-mono: "Space Mono", ui-monospace, "Courier New", monospace;
+    --font-display: 'Epilogue', sans-serif;
+
+    display: block;
+    font-family: var(--font-body);
+
+
+    .card {
+        flex-grow: 1;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 20px;
+        background: white;
+        border: 2px solid black;
+        border-radius: 12px;
+        padding: 20px;
+        box-shadow: 3px 3px 0px black;
+    }
+
+    .title {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+
+    .label {
+        display: block;
+        margin-bottom: 4px;
+        font: 700 9px var(--font-mono);
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        color: var(--grey);
+    }
+
+    .name {
+        font-family: var(--font-display);
+        font-weight: 900;
+        font-size: 1.4rem;
+        letter-spacing: -0.5px;
+        text-transform: uppercase;
+        background-color: var(--pink);
+        color: black;
+        border-radius: 6px;
+        padding: 10px 30px;
+        border: 2px solid black;
+        box-shadow: 3px 3px 0px black;
+        width: fit-content;
+        transform: rotate(-1deg);
+    }
+
+    .row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        gap: 10px;
+        padding-top: 4px;
+    }
+
+    .group {
+        flex: 1;
+    }
+
+    h2,
+    p {
+        margin: 0;
+    }
+
+    .group p {
+        display: inline-flex;
+        align-items: center;
+        background: var(--white);
+        color: var(--ink);
+        font: 900 14px var(--font-body);
+        text-transform: uppercase;
+        padding: 6px 12px;
+        border: 2px solid;
+        box-shadow: 2px 2px 0px black;
+    }
+
+    .menu {
+        cursor: pointer;
+        width: 100%;
+        background: var(--light-blue);
+        color: black;
+        font-family: var(--font-display);
+        font-weight: 900;
+        font-size: 1.4rem;
+        letter-spacing: -0.5px;
+        text-transform: uppercase;
+        padding: 14px 24px;
+        border: 3px solid black;
+        border-radius: 12px;
+        box-shadow: 3px 3px 0px black;
+        cursor: pointer;
+        transition: transform 0.1s, box-shadow 0.1s;
+    }
+
+    .menu:hover {
+        transform: translate(2px, 2px);
+        box-shadow: 1px 1px 0px black;
+        background-color: var(--yellow);
+    }
+
+}
