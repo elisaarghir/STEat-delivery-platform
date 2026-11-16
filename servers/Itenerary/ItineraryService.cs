@@ -65,12 +65,12 @@ namespace ItineraryServer
                 _logger.LogInformation("[Itinerary] Request received: '{Origin}' -> '{Destination}' (city: '{City}')",
                     request.Origin, request.Destination, city);
 
-                if (!string.Equals(city, request.Origin.City.Trim(), StringComparison.OrdinalIgnoreCase))
+                if (request.OriginPosition == null && !string.Equals(city, request.Origin.City.Trim(), StringComparison.OrdinalIgnoreCase))
                     _logger.LogWarning("[Itinerary] Origin city '{OriginCity}' differs from destination city '{DestinationCity}': stations of '{DestinationCity}' will be used.",
                         request.Origin.City, request.Destination.City, request.Destination.City);
 
                 // Step 1: addresses -> coordinates
-                var originTask = GeocodeAsync(request.Origin);
+                var originTask = request.OriginPosition != null ? Task.FromResult(request.OriginPosition) : GeocodeAsync(request.Origin);
                 var destinationTask = GeocodeAsync(request.Destination);
                 await Task.WhenAll(originTask, destinationTask);
 
@@ -99,7 +99,7 @@ namespace ItineraryServer
 
         private static void Validate(ItineraryRequest request)
         {
-            if (IsMissing(request.Origin) || IsMissing(request.Destination))
+            if ((request.OriginPosition == null && IsMissing(request.Origin)) || IsMissing(request.Destination))
                 throw new FaultException("Origin and destination need a street number, a street name, a postal code and a city.");
         }
 
