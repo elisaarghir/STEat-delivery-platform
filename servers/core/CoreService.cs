@@ -76,7 +76,10 @@ public class DeliveryService : IDeliveryService
             UserAddress = quote.UserAddress.ToString(),
             RestaurantAddress = quote.RestaurantAddress.ToString(),
             Distance = quote.DistanceMeters,
-            Price = (double)quote.Price
+            Price = (double)quote.Price,
+            RestaurantLocation = quote.RestaurantAddress,
+            UserLocation = quote.UserAddress,
+            EstimatedDeliveryMinutes = quote.EstimatedDeliveryMinutes
         });
     }
 

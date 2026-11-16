@@ -36,6 +36,7 @@ public class OrderService : IOrderContract
         }
 
         Guid id = Guid.NewGuid();
+        DateTime now = DateTime.UtcNow;
         var order = new DeliveryOrder
         {
             Id = id.ToString(),
@@ -44,7 +45,10 @@ public class OrderService : IOrderContract
             Distance = request.Distance,
             Price = request.Price,
             Status = OrderStatus.Pending,
-            CreatedAt = DateTime.UtcNow.ToString("o")
+            CreatedAt = now.ToString("o"),
+            RestaurantLocation = request.RestaurantLocation,
+            UserLocation = request.UserLocation,
+            DeliverBy = now.AddMinutes(request.EstimatedDeliveryMinutes).ToString("o")
         };
 
         OrderStore.Save(id, order);

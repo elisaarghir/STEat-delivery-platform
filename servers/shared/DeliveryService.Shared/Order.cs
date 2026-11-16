@@ -27,6 +27,9 @@ namespace DeliveryService.Shared
         [DataMember(Name = "followId")] public string? FollowId { get; set; }
         [DataMember(Name = "createdAt")] public string CreatedAt { get; set; } = "";
         [DataMember(Name = "deliveredAt")] public string? DeliveredAt { get; set; }
+        [DataMember(Name = "restaurantLocation")] public Address? RestaurantLocation { get; set; }
+        [DataMember(Name = "userLocation")] public Address? UserLocation { get; set; }
+        [DataMember(Name = "deliverBy")] public string? DeliverBy { get; set; }
     }
 
     [DataContract]
@@ -36,6 +39,9 @@ namespace DeliveryService.Shared
         [DataMember(Name = "restaurantAddress")] public string RestaurantAddress { get; set; } = "";
         [DataMember(Name = "distance")] public double Distance { get; set; }
         [DataMember(Name = "price")] public double Price { get; set; }
+        [DataMember(Name = "restaurantLocation")] public Address? RestaurantLocation { get; set; }
+        [DataMember(Name = "userLocation")] public Address? UserLocation { get; set; }
+        [DataMember(Name = "estimatedDeliveryMinutes")] public int EstimatedDeliveryMinutes { get; set; }
     }
 
     [DataContract]
