@@ -16,13 +16,23 @@ public abstract class JsonServiceClient
         _serviceName = serviceName;
     }
 
-    protected async Task<TResponse> PostAsync<TResponse>(string path, object? body = null)
+    protected Task<TResponse> PostAsync<TResponse>(string path, object? body = null)
+    {
+        return SendAsync<TResponse>(HttpMethod.Post, path, body);
+    }
+
+    protected Task<TResponse> GetAsync<TResponse>(string path)
+    {
+        return SendAsync<TResponse>(HttpMethod.Get, path, null);
+    }
+
+    private async Task<TResponse> SendAsync<TResponse>(HttpMethod method, string path, object? body)
     {
         HttpResponseMessage response;
         try
         {
-            using HttpContent? content = body == null ? null : ToJsonContent(body);
-            response = await _http.PostAsync(path, content);
+            using var request = new HttpRequestMessage(method, path) { Content = body == null ? null : ToJsonContent(body) };
+            response = await _http.SendAsync(request);
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {

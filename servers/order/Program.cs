@@ -19,6 +19,8 @@ public class Program
             ?? throw new InvalidOperationException("Services:CourierUrl is missing in appsettings.json");
         string trackingUrl = builder.Configuration["Services:TrackingUrl"]
             ?? throw new InvalidOperationException("Services:TrackingUrl is missing in appsettings.json");
+        string itineraryUrl = builder.Configuration["Services:ItineraryUrl"]
+            ?? throw new InvalidOperationException("Services:ItineraryUrl is missing in appsettings.json");
 
         builder.Services.AddHttpClient<CourierClient>(http =>
         {
@@ -29,6 +31,11 @@ public class Program
         {
             http.BaseAddress = new Uri(trackingUrl);
             http.Timeout = TimeSpan.FromSeconds(10);
+        });
+        builder.Services.AddHttpClient<ItineraryClient>(http =>
+        {
+            http.BaseAddress = new Uri(itineraryUrl);
+            http.Timeout = TimeSpan.FromSeconds(60);
         });
 
         builder.Services.AddSingleton<OrderPublisher>();

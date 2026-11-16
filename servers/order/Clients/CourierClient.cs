@@ -8,6 +8,11 @@ public class CourierClient : JsonServiceClient
     {
     }
 
+    public Task<Courier> GetCourierAsync(string courierId)
+    {
+        return GetAsync<Courier>($"couriers/{courierId}");
+    }
+
     public Task<Courier> AssignOrderAsync(string courierId, string orderId)
     {
         return PostAsync<Courier>($"couriers/{courierId}/orders/assign", new OrderAssignment { OrderId = orderId });

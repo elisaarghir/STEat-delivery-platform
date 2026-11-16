@@ -11,14 +11,73 @@ public class OrderService : IOrderContract
     private readonly OrderPublisher _publisher;
     private readonly CourierClient _couriers;
     private readonly TrackingClient _tracking;
+    private readonly ItineraryClient _itinerary;
     private readonly ILogger<OrderService> _logger;
+    private readonly int _maxOrdersPerCourier;
 
-    public OrderService(OrderPublisher publisher, CourierClient couriers, TrackingClient tracking, ILogger<OrderService> logger)
+    public OrderService(OrderPublisher publisher, CourierClient couriers, TrackingClient tracking, ItineraryClient itinerary,
+                        IConfiguration config, ILogger<OrderService> logger)
     {
         _publisher = publisher;
         _couriers = couriers;
         _tracking = tracking;
+        _itinerary = itinerary;
         _logger = logger;
+        _maxOrdersPerCourier = config.GetValue("Jobs:MaxOrdersPerCourier", 3);
+    }
+
+    public async Task<JobDetails> GetJobDetails(string id, string courierId, double lat, double @long)
+    {
+        DeliveryOrder job = OrderStore.GetById(ParseId(id))
+            ?? throw Fail(HttpStatusCode.NotFound, $"Order '{id}' not found.");
+        Courier courier = await _couriers.GetCourierAsync(courierId);
+
+        Route toRestaurant = await _itinerary.GetRouteAsync(new Position(lat, @long), job.RestaurantLocation!);
+        Route toClient = await _itinerary.GetRouteAsync(job.RestaurantLocation!, job.UserLocation!);
+
+        var details = new JobDetails
+        {
+            Order = job,
+            RouteToRestaurant = toRestaurant.Legs,
+            RouteToClient = toClient.Legs,
+            MinutesToRestaurant = (int)Math.Ceiling(toRestaurant.TotalSeconds / 60),
+            OtherJobsAtRestaurant = OrderStore.GetAll(OrderStatus.Pending)
+                .Where(o => o.Id != job.Id && o.RestaurantAddress == job.RestaurantAddress)
+                .Select(o => o.Id)
+                .ToList()
+        };
+
+        if (courier.CurrentOrderIds.Count >= _maxOrdersPerCourier)
+        {
+            details.Reason = $"The courier already has {courier.CurrentOrderIds.Count} orders.";
+            return details;
+        }
+
+        var stops = courier.CurrentOrderIds
+            .Select(orderId => OrderStore.GetById(Guid.Parse(orderId)))
+            .Where(o => o != null)
+            .Append(job)
+            .OrderBy(o => DateTime.Parse(o!.DeliverBy!, null, System.Globalization.DateTimeStyles.RoundtripKind))
+            .ToList();
+
+        DateTime time = DateTime.UtcNow.AddSeconds(toRestaurant.TotalSeconds);
+        Address from = job.RestaurantLocation!;
+        foreach (DeliveryOrder stop in stops!)
+        {
+            Route leg = stop.Id == job.Id && from == job.RestaurantLocation ? toClient : await _itinerary.GetRouteAsync(from, stop.UserLocation!);
+            time = time.AddSeconds(leg.TotalSeconds);
+            DateTime deliverBy = DateTime.Parse(stop.DeliverBy!, null, System.Globalization.DateTimeStyles.RoundtripKind);
+            if (time > deliverBy)
+            {
+                details.Reason = $"Order '{stop.Id}' would be {(int)Math.Ceiling((time - deliverBy).TotalMinutes)} min late.";
+                return details;
+            }
+            from = stop.UserLocation!;
+        }
+
+        details.CanAccept = true;
+        details.Reason = $"All {stops.Count} deliveries arrive on time.";
+        return details;
     }
 
     public DeliveryOrder CreateOrder(NewOrderRequest request)

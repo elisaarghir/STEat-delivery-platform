@@ -26,6 +26,11 @@ public interface IOrderContract
     List<DeliveryOrder> GetOrders(string? status);
 
     [OperationContract]
+    [WebGet(UriTemplate = "orders/{id}/details?courierId={courierId}&lat={lat}&long={long}",
+            ResponseFormat = WebMessageFormat.Json)]
+    Task<JobDetails> GetJobDetails(string id, string courierId, double lat, double @long);
+
+    [OperationContract]
     [WebInvoke(Method = "POST",
                UriTemplate = "orders/{id}/accept",
                RequestFormat = WebMessageFormat.Json,

@@ -45,6 +45,18 @@ namespace DeliveryService.Shared
     }
 
     [DataContract]
+    public class JobDetails
+    {
+        [DataMember(Name = "order")] public DeliveryOrder Order { get; set; } = new();
+        [DataMember(Name = "routeToRestaurant")] public List<RouteLeg> RouteToRestaurant { get; set; } = [];
+        [DataMember(Name = "routeToClient")] public List<RouteLeg> RouteToClient { get; set; } = [];
+        [DataMember(Name = "minutesToRestaurant")] public int MinutesToRestaurant { get; set; }
+        [DataMember(Name = "otherJobsAtRestaurant")] public List<string> OtherJobsAtRestaurant { get; set; } = [];
+        [DataMember(Name = "canAccept")] public bool CanAccept { get; set; }
+        [DataMember(Name = "reason")] public string Reason { get; set; } = "";
+    }
+
+    [DataContract]
     public class AcceptOrderRequest
     {
         [DataMember(Name = "courierId")] public string CourierId { get; set; } = "";
