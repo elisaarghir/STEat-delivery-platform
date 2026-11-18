@@ -33,7 +33,13 @@ const orders = ['PENDING', 'IN_PROGRESS', 'SUCCESS', 'FAILED', 'PREPARING'].map(
         name: menu.restaurantName,
         location: { city: 'Lyon', road: 'Rue du Campus', number: index + 1 }
     },
-    deliveryStatus
+    deliveryStatus,
+    // Instantanés fictifs : l'horloge est figée pour chaque statut.
+    mockTiming: {
+        startedAt: '12:00', preparationMinutes: [10, 15, 12, 10, 15][index],
+        deliveryMinutes: [20, 15, 18, 20, 15][index],
+        elapsedMinutes: [0, 22, 30, 18, 6][index]
+    }
     };
 });
 

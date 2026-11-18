@@ -1,23 +1,25 @@
 body {
     margin: 0;
+    background: #F5F5F0;
     font-family: Arial, Helvetica, sans-serif;
 }
 
-main {
-    margin: 32px auto;
-    padding: 24px;
+.title {
+    font-family: 'Epilogue', sans-serif;
+    font-weight: 900;
+    font-size: 1.4rem;
+    letter-spacing: -0.5px;
+    text-transform: uppercase;
+    background: #FF3B30;
+    color: white;
+    border-radius: 6px;
+    padding: 10px 30px;
+    border: 2px solid black;
+    box-shadow: 3px 3px 0 black;
+    width: fit-content;
+    margin: 20px;
+    transform: rotate(1deg);
 }
 
-h1 {
-    margin: 0;
-    font-size: 1.75rem;
-}
-
-[aria-current="step"] {
-    color: #244bbd;
-    font-weight: bold;
-}
-
-@media (max-width: 1160px) {
-    main { margin: 24px 16px; }
-}
+.back { display: inline-block; margin: 0 20px; color: black; font-weight: 700; }
+#tracking-message, #order-details { margin: 20px; }

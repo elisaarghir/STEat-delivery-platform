@@ -11,28 +11,10 @@
     <body>
         <site-header></site-header>
         <main>
+            <h1 id="delivery-id" class="title">Suivi de commande</h1>
+            <a class="back" href="/pages/orders/">← Retour à mes commandes</a>
             <p id="tracking-message" role="status">Chargement de la commande…</p>
-            <div id="order-details" hidden>
-            <section>
-                <h1 id="delivery-id"></h1>
-                <h2 id="restaurant-name"></h2>
-                <ul id="order-items"></ul>
-            </section>
-            <section>
-                <h2>Statut et étapes</h2>
-                <ol id="delivery-steps">
-                    <li data-status="PENDING"></li>
-                    <li data-status="PREPARING"></li>
-                    <li data-status="IN_PROGRESS"></li>
-                    <li id="final-step" data-status="SUCCESS"></li>
-                </ol>
-            </section>
-            <section>
-                <h2>Livraison</h2>
-                <p id="delivery-time"></p>
-                <p id="delivery-address"></p>
-            </section>
-            </div>
+            <order-tracking id="order-details" hidden></order-tracking>
             <noscript>Activez JavaScript pour consulter le suivi.</noscript>
         </main>
     </body>

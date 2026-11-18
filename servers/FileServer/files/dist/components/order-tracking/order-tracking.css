@@ -1,0 +1,39 @@
+:host { display: grid; gap: 20px; }
+:host([hidden]) { display: none; }
+
+.card { grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+.restaurant, .items { margin: 0; }
+.summary > .label { margin: 0; }
+.items { padding-left: 20px; line-height: 1.8; }
+
+.section-title {
+    margin: 0;
+    font-family: 'Epilogue', 'Arial Black', sans-serif;
+    font-size: 1.1rem;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.stage-status { font-weight: 900; }
+.timeline { margin: 8px 12px; }
+.segments { display: grid; grid-template-columns: var(--prep) 1fr; font-weight: 700; font-size: 0.9rem; }
+.segments span { padding: 0 8px 12px; }
+.bar { position: relative; height: 18px; border: 3px solid black; background: #eee; }
+.fill { position: absolute; inset: 0 auto 0 0; width: var(--progress); background: #FFD60A; }
+.divider { position: absolute; left: var(--prep); top: 0; bottom: 0; border-left: 3px solid black; }
+.dot { position: absolute; top: 50%; width: 24px; height: 24px; border: 3px solid black; border-radius: 50%; transform: translate(-50%, -50%); background: white; }
+.start { left: 0; background: #FFD60A; }
+.end { left: 100%; }
+.delivered .end { background: #FFD60A; }
+.failure { left: var(--progress); background: #FF3B30; }
+.failed .bar, .failed .fill, .failed .start { background: #bbb; }
+.endpoints { display: flex; justify-content: space-between; gap: 16px; margin-top: 16px; font-size: 0.85rem; }
+.endpoints span:last-child { text-align: right; }
+
+.delivery { display: flex; flex-wrap: wrap; gap: 24px 60px; }
+.address { font-weight: 700; }
+
+@media (max-width: 480px) {
+    .segments { font-size: 0.75rem; }
+}
