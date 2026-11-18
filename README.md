@@ -20,6 +20,7 @@ Green delivery service: couriers only walk or use JCDecaux bikes. Every server i
 | itinerary | 8004  | route between two addresses (walk / bike) |
 | tracking  | 8005  | live position of a delivery |
 | courier   | 8006  | couriers (CRUD + available / unavailable) |
+| cache     | 8007  | cache in front of JCDecaux and OpenRouteService (stations, geocoding, directions) |
 | ActiveMQ  | 61616 | events (new jobs, job accepted, positions), web console on 8161 |
 
 ## How to run everything
@@ -30,6 +31,7 @@ Green delivery service: couriers only walk or use JCDecaux bikes. Every server i
 Do it the first time and after every `git pull` that changes the code (stop the servers first):
 
 ```powershell
+dotnet publish servers/cache     -c Release -o Releases/cache
 dotnet publish servers/pricing   -c Release -o Releases/pricing
 dotnet publish servers/courier   -c Release -o Releases/courier
 dotnet publish servers/Itenerary -c Release -o Releases/itinerary
