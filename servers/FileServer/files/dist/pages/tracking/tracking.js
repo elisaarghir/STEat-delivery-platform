@@ -25,8 +25,8 @@ async function loadOrder() {
         }
         const finalStep = document.querySelector('#final-step');
         finalStep.dataset.status = deliveryStatus === 'FAILED' ? 'FAILED' : 'SUCCESS';
-        finalStep.textContent = statusLabels[finalStep.dataset.status];
         for (const step of document.querySelectorAll('#delivery-steps li')) {
+            step.textContent = statusLabels[step.dataset.status];
             step.removeAttribute('aria-current');
             if (step.dataset.status === deliveryStatus) step.setAttribute('aria-current', 'step');
         }
