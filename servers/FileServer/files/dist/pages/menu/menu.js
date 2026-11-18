@@ -31,8 +31,8 @@ const dishs_for_PolyIndian = [
 ];
 
 const restaurants = [
-  { "id": 1, dishs: dishs_for_PolyPizza },
-  { "id": 3, dishs: dishs_for_PolyIndian }
+  { "id": 1, name: "PolyPizza", dishs: dishs_for_PolyPizza },
+  { "id": 3, name: "PolyIndian", dishs: dishs_for_PolyIndian }
 ];
 
 const list = document.getElementById("list");
@@ -43,6 +43,9 @@ const decodedRestaurantID = Number(decodeURIComponent(restaurantID));
 
 restaurants.forEach(restaurant => {
   if (decodedRestaurantID === restaurant.id) {
+    const name = restaurant.name;
+    const nameElement = document.getElementById("name");
+    nameElement.textContent = name + "'s Menu";
     for (const dish of restaurant.dishs) {
       const dishCard = document.createElement("dish-card");
       dishCard.setAttribute("name", dish.name);
