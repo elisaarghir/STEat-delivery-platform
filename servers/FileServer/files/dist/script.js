@@ -7,9 +7,9 @@ const restaurants = [
 
 const list = document.getElementById("list");
 
-restaurants.forEach(({ name, type, location, priceRange, timeRange }) => {
+restaurants.forEach(({ id, name, type, location, priceRange, timeRange }) => {
   const card = document.createElement("restaurant-card");
-
+  card.setAttribute("id", id);
   card.setAttribute("name", name);
   card.setAttribute("type", type);
   card.setAttribute("location", location);

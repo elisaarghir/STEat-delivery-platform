@@ -33,7 +33,7 @@ const cardContent = `
 
 class RestaurantCard extends HTMLElement {
   static get observedAttributes() {
-    return ["name", "type", "location", "pricerange", "timerange"];
+    return ["id", "name", "type", "location", "pricerange", "timerange"];
   }
   constructor() {
     super();
@@ -44,7 +44,8 @@ class RestaurantCard extends HTMLElement {
 
   connectedCallback() {
     this.shadowRoot.querySelector(".menu").addEventListener("click", () => {
-      window.location.href = "/pages/menu/menu.html";
+      const id = this.getAttribute("id");
+      window.location.href = `/pages/menu/menu.html?restaurant=${encodeURIComponent(id)}`;
     });
 
     for (const attr of RestaurantCard.observedAttributes) {
