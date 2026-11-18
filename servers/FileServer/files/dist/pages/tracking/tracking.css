@@ -1,0 +1,22 @@
+body {
+    font-family: Arial, Helvetica, sans-serif;
+}
+
+main {
+    margin: 32px auto;
+    padding: 24px;
+}
+
+h1 {
+    margin: 0;
+    font-size: 1.75rem;
+}
+
+[aria-current="step"] {
+    color: #244bbd;
+    font-weight: bold;
+}
+
+@media (max-width: 1160px) {
+    main { margin: 24px 16px; }
+}
