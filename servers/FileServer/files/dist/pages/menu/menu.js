@@ -36,13 +36,12 @@ const restaurants = [
 ];
 
 const list = document.getElementById("list");
+const cart = document.getElementById("cart");
 const params = new URLSearchParams(window.location.search);
 const restaurantID = params.get("restaurant");
 const decodedRestaurantID = Number(decodeURIComponent(restaurantID));
 
 restaurants.forEach(restaurant => {
-  console.log(restaurant.id, "decodedRestaurantID", decodedRestaurantID);
-
   if (decodedRestaurantID === restaurant.id) {
     for (const dish of restaurant.dishs) {
       const dishCard = document.createElement("dish-card");
@@ -51,6 +50,8 @@ restaurants.forEach(restaurant => {
       dishCard.setAttribute("description", dish.description);
       dishCard.setAttribute("preparationTime", dish.preparationTime + " Min");
       dishCard.setAttribute("category", dish.category);
+
+      dishCard.addEventListener("quantity-change", (e) => cart.set(dish, e.detail.quantity));
       list.appendChild(dishCard);
     }
   }

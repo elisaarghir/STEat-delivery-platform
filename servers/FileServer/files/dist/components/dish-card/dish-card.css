@@ -15,7 +15,6 @@
     .card {
         flex-grow: 1;
         display: flex;
-        flex-direction: column;
         justify-content: space-between;
         gap: 20px;
         background: white;
@@ -23,10 +22,29 @@
         border-radius: 6px;
         padding: 20px;
         box-shadow: 3px 3px 0px black;
-        width: 60%;
     }
 
+
+    .col {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        grid-template-rows: auto auto;
+        gap: 20px;
+        align-items: center;
+        width: fit-content;
+    }
+
+    .info {
+        grid-row: 2;
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+        width: fit-content;
+    }
+
+
     .title {
+        grid-row: 1;
         display: flex;
         flex-direction: column;
         gap: 2px;
@@ -80,5 +98,13 @@
         padding: 6px 12px;
         border: 2px solid;
         box-shadow: 2px 2px 0px black;
+    }
+
+    .cart-buttons {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        flex: 1;
+        width: fit-content;
     }
 }
