@@ -23,6 +23,10 @@ class CartCard extends HTMLElement {
   }
 
   connectedCallback() {
+    this.#load();
+    this.shadowRoot.querySelector(".checkout").addEventListener("click", () => {
+      window.location.href = "/pages/checkout/checkout.html";
+    });
     this.#render();
   }
 
@@ -36,6 +40,19 @@ class CartCard extends HTMLElement {
     let time = 0;
     for (const { dish, quantity } of this.#items.values()) time += dish.preparationTime * quantity;
     return time;
+  }
+
+  #load() {
+    try {
+      const saved = JSON.parse(localStorage.getItem("cart") ?? "[]");
+      this.#items = new Map(saved.map((i) => [i.dish.name, i]));
+    } catch {
+      this.#items = new Map();
+    }
+  }
+
+  #save() {
+    localStorage.setItem("cart", JSON.stringify(Array.from(this.#items.values())));
   }
 
   #render() {
@@ -52,7 +69,11 @@ class CartCard extends HTMLElement {
   set(dish, quantity) {
     if (quantity > 0) this.#items.set(dish.name, { dish, quantity });
     else this.#items.delete(dish.name);
+    this.#save();
     this.#render();
+  }
+  getQuantity(dish) {
+    return this.#items.get(dish.name)?.quantity ?? 0;
   }
 }
 customElements.define("cart-card", CartCard);

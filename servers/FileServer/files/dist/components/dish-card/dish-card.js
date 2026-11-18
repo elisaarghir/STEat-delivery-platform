@@ -59,7 +59,8 @@ class DishCard extends HTMLElement {
   }
 
   connectedCallback() {
-    this.#setQuantity(Number(this.getAttribute("quantity")) || 0);
+    this.#quantity = Number(this.getAttribute("quantity")) || 0;
+    this.shadowRoot.querySelector(".quantity").textContent = this.#quantity;
     for (const attr of DishCard.observedAttributes) {
       this.#render(attr, this.getAttribute(attr));
     }

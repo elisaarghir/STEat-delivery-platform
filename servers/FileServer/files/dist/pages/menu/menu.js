@@ -53,6 +53,7 @@ restaurants.forEach(restaurant => {
       dishCard.setAttribute("description", dish.description);
       dishCard.setAttribute("preparationTime", dish.preparationTime + " Min");
       dishCard.setAttribute("category", dish.category);
+      dishCard.setAttribute("quantity", cart.getQuantity(dish));
 
       dishCard.addEventListener("quantity-change", (e) => cart.set(dish, e.detail.quantity));
       list.appendChild(dishCard);
