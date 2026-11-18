@@ -1,6 +1,6 @@
 const htmlContent = `
   <template>
-  <link rel="stylesheet" href="components/header/header.css">
+  <link rel="stylesheet" href="/components/header/header.css">
   <nav>
     <div class="header">
     <h1>SophiaTech Eats</h1>
