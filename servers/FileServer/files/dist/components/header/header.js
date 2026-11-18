@@ -7,7 +7,7 @@ const htmlContent = `
     <div class="links">
       <a href="/">Discover</a>
       <a href="/cart.html">Cart</a>
-      <a href="/pages/orders/">Mes commandes</a>
+      <a href="/pages/orders/">Commands</a>
     </div>
     </div>
   </nav>
