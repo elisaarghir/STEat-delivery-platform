@@ -11,7 +11,8 @@ namespace ItineraryServer
     [DataContract]
     public class ItineraryRequest
     {
-        [DataMember(Name = "origin", IsRequired = true)] public Address Origin { get; set; } = new();
+        [DataMember(Name = "origin")] public Address Origin { get; set; } = new();
+        [DataMember(Name = "originPosition")] public Position? OriginPosition { get; set; }
         [DataMember(Name = "destination", IsRequired = true)] public Address Destination { get; set; } = new();
     }
 

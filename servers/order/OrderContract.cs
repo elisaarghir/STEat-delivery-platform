@@ -1,37 +1,8 @@
 using CoreWCF;
 using CoreWCF.Web;
-using System.Runtime.Serialization;
+using DeliveryService.Shared;
 
-namespace order;
-
-public static class OrderStatus
-{
-    public const string Pending = "PENDING";
-    public const string Accepted = "ACCEPTED";
-    public const string Delivered = "DELIVERED";
-}
-
-[DataContract]
-public class DeliveryOrder
-{
-    [DataMember(Name = "id")] public string Id { get; set; } = "";
-    [DataMember(Name = "userAddress")] public string UserAddress { get; set; } = "";
-    [DataMember(Name = "restaurantAddress")] public string RestaurantAddress { get; set; } = "";
-    [DataMember(Name = "distance")] public double Distance { get; set; }
-    [DataMember(Name = "price")] public double Price { get; set; }
-    [DataMember(Name = "status")] public string Status { get; set; } = "";
-    [DataMember(Name = "followId")] public string? FollowId { get; set; }
-    [DataMember(Name = "createdAt")] public string CreatedAt { get; set; } = "";
-}
-
-[DataContract]
-public class NewOrderRequest
-{
-    [DataMember(Name = "userAddress")] public string UserAddress { get; set; } = "";
-    [DataMember(Name = "restaurantAddress")] public string RestaurantAddress { get; set; } = "";
-    [DataMember(Name = "distance")] public double Distance { get; set; }
-    [DataMember(Name = "price")] public double Price { get; set; }
-}
+namespace OrderServer;
 
 [ServiceContract]
 public interface IOrderContract
@@ -50,22 +21,27 @@ public interface IOrderContract
     DeliveryOrder GetOrder(string id);
 
     [OperationContract]
-    [WebGet(UriTemplate = "orders",
+    [WebGet(UriTemplate = "orders?status={status}",
             ResponseFormat = WebMessageFormat.Json)]
-    List<DeliveryOrder> GetAllOrders();
+    List<DeliveryOrder> GetOrders(string? status);
+
+    [OperationContract]
+    [WebGet(UriTemplate = "orders/{id}/details?courierId={courierId}&lat={lat}&long={long}",
+            ResponseFormat = WebMessageFormat.Json)]
+    Task<JobDetails> GetJobDetails(string id, string courierId, double lat, double @long);
 
     [OperationContract]
     [WebInvoke(Method = "POST",
                UriTemplate = "orders/{id}/accept",
                RequestFormat = WebMessageFormat.Json,
                ResponseFormat = WebMessageFormat.Json,
-               BodyStyle = WebMessageBodyStyle.WrappedRequest)]
-    DeliveryOrder AcceptOrder(string id, string followId);
+               BodyStyle = WebMessageBodyStyle.Bare)]
+    Task<DeliveryOrder> AcceptOrder(string id, AcceptOrderRequest request);
 
     [OperationContract]
     [WebInvoke(Method = "POST",
                UriTemplate = "orders/{id}/deliver",
                ResponseFormat = WebMessageFormat.Json,
                BodyStyle = WebMessageBodyStyle.Bare)]
-    DeliveryOrder DeliverOrder(string id);
+    Task<DeliveryOrder> DeliverOrder(string id);
 }

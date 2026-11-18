@@ -1,6 +1,7 @@
+using DeliveryService.Shared;
 using System.Collections.Concurrent;
 
-namespace order;
+namespace OrderServer;
 
 public enum UpdateResult
 {
@@ -12,6 +13,7 @@ public enum UpdateResult
 public static class OrderStore
 {
     private static readonly ConcurrentDictionary<Guid, DeliveryOrder> Orders = new();
+    private static readonly ConcurrentDictionary<string, DateTime> TopicsToClean = new();
     private static readonly object UpdateLock = new();
 
     public static void Save(Guid id, DeliveryOrder order)
@@ -24,12 +26,15 @@ public static class OrderStore
         return Orders.TryGetValue(id, out DeliveryOrder? order) ? order : null;
     }
 
-    public static List<DeliveryOrder> GetAll()
+    public static List<DeliveryOrder> GetAll(string? status)
     {
-        return Orders.Values.OrderBy(o => o.CreatedAt).ToList();
+        return Orders.Values
+            .Where(o => status == null || o.Status == status)
+            .OrderBy(o => o.CreatedAt)
+            .ToList();
     }
 
-    public static UpdateResult ChangeStatus(Guid id, string expectedStatus, string newStatus, string? followId, out DeliveryOrder? order)
+    public static UpdateResult ChangeStatus(Guid id, string expectedStatus, string newStatus, Action<DeliveryOrder>? change, out DeliveryOrder? order)
     {
         lock (UpdateLock)
         {
@@ -44,12 +49,39 @@ public static class OrderStore
             }
 
             order.Status = newStatus;
-            if (followId != null)
-            {
-                order.FollowId = followId;
-            }
-
+            change?.Invoke(order);
             return UpdateResult.Updated;
+        }
+    }
+
+    public static void MarkTopicForCleanup(string orderId)
+    {
+        TopicsToClean[orderId] = DateTime.UtcNow;
+    }
+
+    public static List<string> TakeTopicsDeliveredBefore(DateTime cutoffUtc)
+    {
+        List<string> expired = TopicsToClean
+            .Where(entry => entry.Value < cutoffUtc)
+            .Select(entry => entry.Key)
+            .ToList();
+
+        foreach (string orderId in expired)
+        {
+            TopicsToClean.TryRemove(orderId, out _);
+        }
+
+        return expired;
+    }
+
+    public static void Update(Guid id, Action<DeliveryOrder> change)
+    {
+        lock (UpdateLock)
+        {
+            if (Orders.TryGetValue(id, out DeliveryOrder? order))
+            {
+                change(order);
+            }
         }
     }
 }

@@ -7,6 +7,13 @@ using System.Threading.Tasks;
 
 namespace DeliveryService.Shared
 {
+    public static class OrderStatus
+    {
+        public const string Pending = "PENDING";
+        public const string Accepted = "ACCEPTED";
+        public const string Delivered = "DELIVERED";
+    }
+
     [DataContract]
     public class DeliveryOrder
     {
@@ -16,8 +23,13 @@ namespace DeliveryService.Shared
         [DataMember(Name = "distance")] public double Distance { get; set; }
         [DataMember(Name = "price")] public double Price { get; set; }
         [DataMember(Name = "status")] public string Status { get; set; } = "";
+        [DataMember(Name = "courierId")] public string? CourierId { get; set; }
         [DataMember(Name = "followId")] public string? FollowId { get; set; }
         [DataMember(Name = "createdAt")] public string CreatedAt { get; set; } = "";
+        [DataMember(Name = "deliveredAt")] public string? DeliveredAt { get; set; }
+        [DataMember(Name = "restaurantLocation")] public Address? RestaurantLocation { get; set; }
+        [DataMember(Name = "userLocation")] public Address? UserLocation { get; set; }
+        [DataMember(Name = "deliverBy")] public string? DeliverBy { get; set; }
     }
 
     [DataContract]
@@ -27,5 +39,46 @@ namespace DeliveryService.Shared
         [DataMember(Name = "restaurantAddress")] public string RestaurantAddress { get; set; } = "";
         [DataMember(Name = "distance")] public double Distance { get; set; }
         [DataMember(Name = "price")] public double Price { get; set; }
+        [DataMember(Name = "restaurantLocation")] public Address? RestaurantLocation { get; set; }
+        [DataMember(Name = "userLocation")] public Address? UserLocation { get; set; }
+        [DataMember(Name = "estimatedDeliveryMinutes")] public int EstimatedDeliveryMinutes { get; set; }
+    }
+
+    //the file seen by the delivery person when he requests details about the job
+    //to see if he can take more deliveries
+
+    [DataContract]
+    public class JobDetails
+    {
+        [DataMember(Name = "order")] public DeliveryOrder Order { get; set; } = new();
+        [DataMember(Name = "routeToRestaurant")] public List<RouteLeg> RouteToRestaurant { get; set; } = [];
+        [DataMember(Name = "routeToClient")] public List<RouteLeg> RouteToClient { get; set; } = [];
+        [DataMember(Name = "minutesToRestaurant")] public int MinutesToRestaurant { get; set; }
+        [DataMember(Name = "otherJobsAtRestaurant")] public List<string> OtherJobsAtRestaurant { get; set; } = [];
+        [DataMember(Name = "canAccept")] public bool CanAccept { get; set; }
+        [DataMember(Name = "reason")] public string Reason { get; set; } = "";
+    }
+
+    [DataContract]
+    public class AcceptOrderRequest
+    {
+        [DataMember(Name = "courierId")] public string CourierId { get; set; } = "";
+        [DataMember(Name = "lat")] public double Lat { get; set; }
+        [DataMember(Name = "long")] public double Long { get; set; }
+    }
+
+    public static class OrderEventType
+    {
+        public const string NewJob = "NEW_JOB";
+        public const string JobTaken = "JOB_TAKEN";
+        public const string JobAccepted = "JOB_ACCEPTED";
+        public const string Delivered = "DELIVERED";
+    }
+
+    [DataContract]
+    public class OrderEvent
+    {
+        [DataMember(Name = "type")] public string Type { get; set; } = "";
+        [DataMember(Name = "order")] public DeliveryOrder Order { get; set; } = new();
     }
 }

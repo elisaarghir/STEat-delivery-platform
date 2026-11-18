@@ -106,6 +106,61 @@ public class CourierService : ICourierContract
         return courier;
     }
 
+    public Courier AssignOrder(string id, OrderAssignment assignment)
+    {
+        Guid guid = ParseId(id);
+        string orderId = ParseOrderId(assignment);
+        AssignmentResult result = CourierStore.AssignOrder(guid, orderId, out Courier? courier);
+
+        if (result == AssignmentResult.NotFound || courier == null)
+        {
+            throw Fail(HttpStatusCode.NotFound, $"Courier '{id}' not found.");
+        }
+
+        if (result == AssignmentResult.Unavailable)
+        {
+            throw Fail(HttpStatusCode.Conflict, $"Courier '{id}' is not available.");
+        }
+
+        if (result == AssignmentResult.AlreadyAssigned)
+        {
+            throw Fail(HttpStatusCode.Conflict, $"Order '{orderId}' is already assigned to courier '{id}'.");
+        }
+
+        _logger.LogInformation("Order {OrderId} assigned to courier {Id}", orderId, courier.Id);
+        return courier;
+    }
+
+    public Courier ReleaseOrder(string id, OrderAssignment assignment)
+    {
+        Guid guid = ParseId(id);
+        string orderId = ParseOrderId(assignment);
+        AssignmentResult result = CourierStore.ReleaseOrder(guid, orderId, out Courier? courier);
+
+        if (result == AssignmentResult.NotFound || courier == null)
+        {
+            throw Fail(HttpStatusCode.NotFound, $"Courier '{id}' not found.");
+        }
+
+        if (result == AssignmentResult.NotAssigned)
+        {
+            throw Fail(HttpStatusCode.Conflict, $"Order '{orderId}' is not assigned to courier '{id}'.");
+        }
+
+        _logger.LogInformation("Order {OrderId} released by courier {Id}", orderId, courier.Id);
+        return courier;
+    }
+
+    private string ParseOrderId(OrderAssignment assignment)
+    {
+        if (assignment == null || !Guid.TryParse(assignment.OrderId, out Guid orderId))
+        {
+            throw Fail(HttpStatusCode.BadRequest, "orderId is required and must be a valid order id.");
+        }
+
+        return orderId.ToString();
+    }
+
     private void ValidateDetails(CourierDetails details)
     {
         if (details == null

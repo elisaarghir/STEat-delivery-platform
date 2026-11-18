@@ -1,17 +1,83 @@
 using CoreWCF;
 using CoreWCF.Web;
+using DeliveryService.Shared;
 using System.Net;
 
-namespace order;
+namespace OrderServer;
 
 [ServiceBehavior(InstanceContextMode = InstanceContextMode.PerCall)]
 public class OrderService : IOrderContract
 {
+    private readonly OrderPublisher _publisher;
+    private readonly CourierClient _couriers;
+    private readonly TrackingClient _tracking;
+    private readonly ItineraryClient _itinerary;
     private readonly ILogger<OrderService> _logger;
+    private readonly int _maxOrdersPerCourier;
 
-    public OrderService(ILogger<OrderService> logger)
+    public OrderService(OrderPublisher publisher, CourierClient couriers, TrackingClient tracking, ItineraryClient itinerary,
+                        IConfiguration config, ILogger<OrderService> logger)
     {
+        _publisher = publisher;
+        _couriers = couriers;
+        _tracking = tracking;
+        _itinerary = itinerary;
         _logger = logger;
+        _maxOrdersPerCourier = config.GetValue("Jobs:MaxOrdersPerCourier", 3);
+    }
+
+    public async Task<JobDetails> GetJobDetails(string id, string courierId, double lat, double @long)
+    {
+        DeliveryOrder job = OrderStore.GetById(ParseId(id))
+            ?? throw Fail(HttpStatusCode.NotFound, $"Order '{id}' not found.");
+        Courier courier = await _couriers.GetCourierAsync(courierId);
+
+        Route toRestaurant = await _itinerary.GetRouteAsync(new Position(lat, @long), job.RestaurantLocation!);
+        Route toClient = await _itinerary.GetRouteAsync(job.RestaurantLocation!, job.UserLocation!);
+
+        var details = new JobDetails
+        {
+            Order = job,
+            RouteToRestaurant = toRestaurant.Legs,
+            RouteToClient = toClient.Legs,
+            MinutesToRestaurant = (int)Math.Ceiling(toRestaurant.TotalSeconds / 60),
+            OtherJobsAtRestaurant = OrderStore.GetAll(OrderStatus.Pending)
+                .Where(o => o.Id != job.Id && o.RestaurantAddress == job.RestaurantAddress)
+                .Select(o => o.Id)
+                .ToList()
+        };
+
+        if (courier.CurrentOrderIds.Count >= _maxOrdersPerCourier)
+        {
+            details.Reason = $"The courier already has {courier.CurrentOrderIds.Count} orders.";
+            return details;
+        }
+
+        var stops = courier.CurrentOrderIds
+            .Select(orderId => OrderStore.GetById(Guid.Parse(orderId)))
+            .Where(o => o != null)
+            .Append(job)
+            .OrderBy(o => DateTime.Parse(o!.DeliverBy!, null, System.Globalization.DateTimeStyles.RoundtripKind))
+            .ToList();
+
+        DateTime time = DateTime.UtcNow.AddSeconds(toRestaurant.TotalSeconds);
+        Address from = job.RestaurantLocation!;
+        foreach (DeliveryOrder stop in stops!)
+        {
+            Route leg = stop.Id == job.Id && from == job.RestaurantLocation ? toClient : await _itinerary.GetRouteAsync(from, stop.UserLocation!);
+            time = time.AddSeconds(leg.TotalSeconds);
+            DateTime deliverBy = DateTime.Parse(stop.DeliverBy!, null, System.Globalization.DateTimeStyles.RoundtripKind);
+            if (time > deliverBy)
+            {
+                details.Reason = $"Order '{stop.Id}' would be {(int)Math.Ceiling((time - deliverBy).TotalMinutes)} min late.";
+                return details;
+            }
+            from = stop.UserLocation!;
+        }
+
+        details.CanAccept = true;
+        details.Reason = $"All {stops.Count} deliveries arrive on time.";
+        return details;
     }
 
     public DeliveryOrder CreateOrder(NewOrderRequest request)
@@ -29,6 +95,7 @@ public class OrderService : IOrderContract
         }
 
         Guid id = Guid.NewGuid();
+        DateTime now = DateTime.UtcNow;
         var order = new DeliveryOrder
         {
             Id = id.ToString(),
@@ -37,12 +104,16 @@ public class OrderService : IOrderContract
             Distance = request.Distance,
             Price = request.Price,
             Status = OrderStatus.Pending,
-            CreatedAt = DateTime.UtcNow.ToString("o")
+            CreatedAt = now.ToString("o"),
+            RestaurantLocation = request.RestaurantLocation,
+            UserLocation = request.UserLocation,
+            DeliverBy = now.AddMinutes(request.EstimatedDeliveryMinutes).ToString("o")
         };
 
         OrderStore.Save(id, order);
         _logger.LogInformation("Order {Id} created: {Restaurant} -> {User}, price {Price}",
             order.Id, order.RestaurantAddress, order.UserAddress, order.Price);
+        _publisher.PublishNewJob(order);
 
         return order;
     }
@@ -54,30 +125,124 @@ public class OrderService : IOrderContract
             ?? throw Fail(HttpStatusCode.NotFound, $"Order '{id}' not found.");
     }
 
-    public List<DeliveryOrder> GetAllOrders()
+    public List<DeliveryOrder> GetOrders(string? status)
     {
-        return OrderStore.GetAll();
-    }
-
-    public DeliveryOrder AcceptOrder(string id, string followId)
-    {
-        if (string.IsNullOrWhiteSpace(followId))
+        if (string.IsNullOrWhiteSpace(status))
         {
-            throw Fail(HttpStatusCode.BadRequest, "followId is required.");
+            return OrderStore.GetAll(null);
         }
 
-        return ChangeStatus(id, OrderStatus.Pending, OrderStatus.Accepted, followId);
+        string normalized = status.Trim().ToUpperInvariant();
+        if (normalized is not (OrderStatus.Pending or OrderStatus.Accepted or OrderStatus.Delivered))
+        {
+            throw Fail(HttpStatusCode.BadRequest,
+                $"status must be {OrderStatus.Pending}, {OrderStatus.Accepted} or {OrderStatus.Delivered}.");
+        }
+
+        return OrderStore.GetAll(normalized);
     }
 
-    public DeliveryOrder DeliverOrder(string id)
-    {
-        return ChangeStatus(id, OrderStatus.Accepted, OrderStatus.Delivered, null);
-    }
-
-    private DeliveryOrder ChangeStatus(string id, string expectedStatus, string newStatus, string? followId)
+    public async Task<DeliveryOrder> AcceptOrder(string id, AcceptOrderRequest request)
     {
         Guid guid = ParseId(id);
-        UpdateResult result = OrderStore.ChangeStatus(guid, expectedStatus, newStatus, followId, out DeliveryOrder? order);
+        if (request == null || !Guid.TryParse(request.CourierId, out Guid courierGuid))
+        {
+            throw Fail(HttpStatusCode.BadRequest, "courierId is required and must be a valid courier id.");
+        }
+
+        string courierId = courierGuid.ToString();
+        DeliveryOrder current = OrderStore.GetById(guid)
+            ?? throw Fail(HttpStatusCode.NotFound, $"Order '{id}' not found.");
+        if (current.Status != OrderStatus.Pending)
+        {
+            throw Fail(HttpStatusCode.Conflict, $"Order '{id}' is {current.Status}, it can no longer be accepted.");
+        }
+
+        JobDetails details = await GetJobDetails(id, courierId, request.Lat, request.Long);
+        if (!details.CanAccept)
+        {
+            throw Fail(HttpStatusCode.Conflict, details.Reason);
+        }
+
+        await _couriers.AssignOrderAsync(courierId, current.Id);
+
+        DeliveryOrder order;
+        try
+        {
+            order = ChangeStatus(guid, OrderStatus.Pending, OrderStatus.Accepted, o => o.CourierId = courierId);
+        }
+        catch
+        {
+            await ReleaseCourierAsync(courierId, current.Id);
+            throw;
+        }
+
+        DeliveryTracking tracking;
+        try
+        {
+            tracking = await _tracking.StartTrackingAsync(order.Id);
+        }
+        catch
+        {
+            OrderStore.ChangeStatus(guid, OrderStatus.Accepted, OrderStatus.Pending, o => o.CourierId = null, out _);
+            await ReleaseCourierAsync(courierId, order.Id);
+            throw;
+        }
+
+        OrderStore.Update(guid, o => o.FollowId = tracking.FollowId);
+        _logger.LogInformation("Order {Id} accepted by courier {CourierId}, followId {FollowId}", order.Id, courierId, tracking.FollowId);
+        _publisher.PublishJobAccepted(order);
+        return order;
+    }
+
+    public async Task<DeliveryOrder> DeliverOrder(string id)
+    {
+        Guid guid = ParseId(id);
+        DeliveryOrder order = ChangeStatus(guid, OrderStatus.Accepted, OrderStatus.Delivered,
+            o => o.DeliveredAt = DateTime.UtcNow.ToString("o"));
+
+        if (order.FollowId != null)
+        {
+            try
+            {
+                await _tracking.CompleteTrackingAsync(order.FollowId);
+            }
+            catch (WebFaultException<string> ex) when (ex.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Conflict)
+            {
+                _logger.LogWarning("Tracking {FollowId} could not be completed: {Reason}", order.FollowId, ex.Detail);
+            }
+            catch
+            {
+                OrderStore.ChangeStatus(guid, OrderStatus.Delivered, OrderStatus.Accepted, o => o.DeliveredAt = null, out _);
+                throw;
+            }
+        }
+
+        if (order.CourierId != null)
+        {
+            await ReleaseCourierAsync(order.CourierId, order.Id);
+        }
+
+        _publisher.PublishDelivered(order);
+        OrderStore.MarkTopicForCleanup(order.Id);
+        return order;
+    }
+
+    private async Task ReleaseCourierAsync(string courierId, string orderId)
+    {
+        try
+        {
+            await _couriers.ReleaseOrderAsync(courierId, orderId);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not release order {OrderId} from courier {CourierId}", orderId, courierId);
+        }
+    }
+
+    private DeliveryOrder ChangeStatus(Guid id, string expectedStatus, string newStatus, Action<DeliveryOrder>? change)
+    {
+        UpdateResult result = OrderStore.ChangeStatus(id, expectedStatus, newStatus, change, out DeliveryOrder? order);
 
         if (result == UpdateResult.NotFound || order == null)
         {
