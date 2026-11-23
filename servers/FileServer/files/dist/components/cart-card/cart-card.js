@@ -4,6 +4,16 @@ const cartContent = `
     <div class="cart">
       <h2>Cart</h2>
       <ul class="items"></ul>
+      <template id="item-template">
+        <li>
+          <button class="remove-btn" title="Supprimer tout">✕</button>
+          <span class="item-info"></span>
+          <div class="item-actions">
+            <button class="decrease-btn" title="Diminuer">-</button>
+            <button class="increase-btn" title="Ajouter">+</button>
+          </div>
+        </li>
+      </template>
       <p class="total"></p>
       <p class="time"></p>
       <button class="checkout">Checkout</button>
@@ -57,20 +67,45 @@ class CartCard extends HTMLElement {
 
   #render() {
     const ul = this.shadowRoot.querySelector(".items");
+    const itemTemplate = this.shadowRoot.querySelector("#item-template");
     ul.replaceChildren();
+
     for (const { dish, quantity } of this.#items.values()) {
-      const li = document.createElement("li");
-      li.textContent = `${dish.name} x ${quantity}`;
-      ul.appendChild(li);
+      const itemEl = itemTemplate.content.cloneNode(true);
+      itemEl.querySelector(".item-info").textContent = `${dish.name} x ${quantity}`;
+      itemEl.querySelector(".decrease-btn").addEventListener("click", () => this.decrease(dish));
+      itemEl.querySelector(".increase-btn").addEventListener("click", () => this.increase(dish));
+      itemEl.querySelector(".remove-btn").addEventListener("click", () => this.remove(dish));
+      ul.appendChild(itemEl);
     }
     this.shadowRoot.querySelector(".total").textContent = this.total + ' €';
     this.shadowRoot.querySelector(".time").textContent = this.time + ' min';
   }
+
+  increase(dish) {
+    const quantity = this.getQuantity(dish);
+    this.set(dish, quantity + 1);
+  }
+
+  decrease(dish) {
+    const quantity = this.getQuantity(dish);
+    this.set(dish, quantity - 1);
+  }
+
+  remove(dish) {
+    this.set(dish, 0);
+  }
+
   set(dish, quantity) {
     if (quantity > 0) this.#items.set(dish.name, { dish, quantity });
     else this.#items.delete(dish.name);
     this.#save();
     this.#render();
+    this.dispatchEvent(new CustomEvent("cart-change", {
+      detail: { dish, quantity: Math.max(0, quantity) },
+      bubbles: true,
+      composed: true,
+    }));
   }
   getQuantity(dish) {
     return this.#items.get(dish.name)?.quantity ?? 0;

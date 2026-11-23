@@ -47,11 +47,11 @@
     ul,
     .items {
         list-style: none;
-        padding: 0;
+        padding: 6px;
         margin: 0;
         display: flex;
         flex-direction: column;
-        gap: 10px;
+        gap: 12px;
     }
 
     .items:empty::after {
@@ -65,6 +65,7 @@
     }
 
     .items li {
+        position: relative;
         display: flex;
         justify-content: space-between;
         align-items: center;
@@ -72,9 +73,89 @@
         color: var(--ink);
         font: 900 14px var(--font-body);
         text-transform: uppercase;
-        padding: 6px 12px;
+        padding: 8px 12px 8px 16px;
         border: 2px solid black;
         box-shadow: 2px 2px 0px black;
+        gap: 10px;
+    }
+
+    .remove-btn {
+        position: absolute;
+        top: -8px;
+        left: -8px;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 20px;
+        height: 20px;
+        font-family: var(--font-display);
+        font-weight: 900;
+        font-size: 11px;
+        background: var(--white);
+        color: var(--red);
+        border: 2px solid black;
+        border-radius: 4px;
+        box-shadow: 2px 2px 0px black;
+        transition: transform 0.1s, box-shadow 0.1s, background-color 0.1s;
+        padding: 0;
+        user-select: none;
+        z-index: 2;
+    }
+
+    .remove-btn:hover {
+        transform: translate(1px, 1px);
+        box-shadow: 1px 1px 0px black;
+        background-color: var(--red);
+        color: white;
+    }
+
+    .remove-btn:active {
+        transform: translate(2px, 2px);
+        box-shadow: 0px 0px 0px black;
+    }
+
+    .item-actions {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+    }
+
+    .item-actions button {
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 26px;
+        height: 26px;
+        font-family: var(--font-display);
+        font-weight: 900;
+        font-size: 14px;
+        border: 2px solid black;
+        border-radius: 4px;
+        box-shadow: 2px 2px 0px black;
+        transition: transform 0.1s, box-shadow 0.1s, background-color 0.1s;
+        padding: 0;
+        user-select: none;
+    }
+
+    .decrease-btn,
+    .increase-btn {
+        background: var(--light-blue);
+        color: black;
+    }
+
+    .decrease-btn:hover,
+    .increase-btn:hover {
+        transform: translate(1px, 1px);
+        box-shadow: 1px 1px 0px black;
+        background-color: var(--yellow);
+    }
+
+    .decrease-btn:active,
+    .increase-btn:active {
+        transform: translate(2px, 2px);
+        box-shadow: 0px 0px 0px black;
     }
 
     p {
