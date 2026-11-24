@@ -19,3 +19,18 @@ body {
     margin: 20px;
     transform: rotate(1deg);
 }
+
+
+.order {
+    margin: 20px;
+}
+
+.order h2 {
+    font-family: 'Epilogue', sans-serif;
+    margin-bottom: 16px;
+}
+
+.dish-list {
+    display: grid;
+    gap: 16px;
+}

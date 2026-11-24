@@ -5,15 +5,20 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <script src="/components/header/header.js"></script>
-    <script src="/pages/checkout/checkout.js"></script>
+    <script src="/components/dish-card/dish-card.js" defer></script>
+    <script src="/components/cart-card/cart-card.js" defer></script>
+    <script src="/pages/checkout/checkout.js" defer></script>
     <link rel="stylesheet" href="/pages/checkout/checkout.css">
-    <script src="/components/cart-card/cart-card.js"></script>
+
 </head>
 
 <body>
     <site-header></site-header>
     <h1 class="title" id="name">Checkout</h1>
-    <cart-card></cart-card>
+    <section class="order">
+        <h2>Order Summary</h2>
+        <div id="list" class="dish-list"></div>
+    </section>
 </body>
 
 </html>

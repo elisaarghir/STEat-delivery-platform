@@ -206,5 +206,5 @@ if (!customElements.get("dish-card-menu")) {
   customElements.define("dish-card-menu", DishCardMenu);
 }
 if (!customElements.get("dish-card")) {
-  customElements.define("dish-card", DishCardMenu);
+  customElements.define("dish-card", class extends DishCardMenu { });
 }
