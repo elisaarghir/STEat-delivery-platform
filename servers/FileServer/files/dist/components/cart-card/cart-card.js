@@ -4,6 +4,7 @@ const cartContent = `
     <div class="cart">
       <h2>Cart</h2>
       <ul class="items"></ul>
+      <p class="message" role="status" aria-live="polite"></p>
       <template id="item-template">
         <li>
           <button class="remove-btn" title="Supprimer tout">✕</button>
@@ -35,6 +36,14 @@ class CartCard extends HTMLElement {
   connectedCallback() {
     this.#load();
     this.shadowRoot.querySelector(".checkout").addEventListener("click", () => {
+      const items = Array.from(this.#items.values());
+      const restaurantIds = new Set(items.map(({ dish }) => dish.restaurantId));
+      const hasUnknownRestaurant = items.some(({ dish }) => dish.restaurantId == null);
+      if (hasUnknownRestaurant || restaurantIds.size > 1) {
+        this.shadowRoot.querySelector(".message").textContent =
+          "Please rebuild your cart with dishes from a single restaurant before placing your order.";
+        return;
+      }
       window.location.href = "/pages/checkout/checkout.html";
     });
     this.#render();
@@ -97,6 +106,18 @@ class CartCard extends HTMLElement {
   }
 
   set(dish, quantity) {
+    const otherRestaurantItem = quantity > 0 && Array.from(this.#items.values()).some(
+      item => item.dish.restaurantId !== dish.restaurantId
+    );
+    if (otherRestaurantItem) {
+      const restaurantName = this.#items.values().next().value.dish.restaurantName;
+      this.shadowRoot.querySelector(".message").textContent = restaurantName
+        ? `You can only order from one restaurant. Your cart currently contains items from ${restaurantName}.`
+        : "You can only order from one restaurant. Empty your cart to switch restaurants.";
+      return false;
+    }
+
+    this.shadowRoot.querySelector(".message").textContent = "";
     if (quantity > 0) this.#items.set(dish.name, { dish, quantity });
     else this.#items.delete(dish.name);
     this.#save();
@@ -106,6 +127,7 @@ class CartCard extends HTMLElement {
       bubbles: true,
       composed: true,
     }));
+    return true;
   }
   getQuantity(dish) {
     return this.#items.get(dish.name)?.quantity ?? 0;

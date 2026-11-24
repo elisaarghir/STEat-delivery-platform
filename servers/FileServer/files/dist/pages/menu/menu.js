@@ -46,7 +46,8 @@ restaurants.forEach(restaurant => {
     const name = restaurant.name;
     const nameElement = document.getElementById("name");
     nameElement.textContent = name + "'s Menu";
-    for (const dish of restaurant.dishs) {
+    for (const menuDish of restaurant.dishs) {
+      const dish = { ...menuDish, restaurantId: restaurant.id, restaurantName: restaurant.name };
       const dishCard = document.createElement("dish-card");
       dishCard.setAttribute("name", dish.name);
       dishCard.setAttribute("cost", dish.cost + " €");
@@ -55,7 +56,9 @@ restaurants.forEach(restaurant => {
       dishCard.setAttribute("category", dish.category);
       dishCard.setAttribute("quantity", cart.getQuantity(dish));
 
-      dishCard.addEventListener("quantity-change", (e) => cart.set(dish, e.detail.quantity));
+      dishCard.addEventListener("quantity-change", (e) => {
+        if (!cart.set(dish, e.detail.quantity)) e.preventDefault();
+      });
       list.appendChild(dishCard);
     }
   }

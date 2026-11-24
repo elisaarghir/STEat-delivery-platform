@@ -162,6 +162,15 @@
         margin: 0;
     }
 
+    .message:not(:empty) {
+        background: #fff0f0;
+        color: var(--red);
+        border: 2px solid black;
+        box-shadow: 2px 2px 0px black;
+        padding: 8px 12px;
+        font-weight: 700;
+    }
+
     .total,
     .time {
         display: inline-flex;

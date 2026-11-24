@@ -67,13 +67,19 @@ class DishCard extends HTMLElement {
   }
 
   #setQuantity(value) {
+    const previousQuantity = this.#quantity;
     this.#quantity = Math.max(0, value);
     this.shadowRoot.querySelector(".quantity").textContent = this.#quantity;
-    this.dispatchEvent(new CustomEvent("quantity-change", {
+    const accepted = this.dispatchEvent(new CustomEvent("quantity-change", {
       detail: { quantity: this.#quantity },
       bubbles: true,
       composed: true,
+      cancelable: true,
     }));
+    if (!accepted) {
+      this.#quantity = previousQuantity;
+      this.shadowRoot.querySelector(".quantity").textContent = this.#quantity;
+    }
   }
 
   attributeChangedCallback(name, oldValue, newValue) {
