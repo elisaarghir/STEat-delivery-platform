@@ -13,7 +13,7 @@ const list = document.getElementById("list");
 
 getRestaurants().then((data) => {
   console.log(data);
-  data.forEach(({ id, name, type, location, priceRange, timeRange }) => {
+  data.forEach(({ id, name, type, location, priceRange, timeRange, dishes }) => {
     const card = document.createElement("restaurant-card");
     card.setAttribute("id", id);
     card.setAttribute("name", name);
@@ -21,7 +21,7 @@ getRestaurants().then((data) => {
     card.setAttribute("location", location.city);
     card.setAttribute("priceRange", priceRange);
     card.setAttribute("timeRange", timeRange + " Min");
-
+    card.setAttribute("dishes", JSON.stringify(dishes));
 
     list.appendChild(card);
   });

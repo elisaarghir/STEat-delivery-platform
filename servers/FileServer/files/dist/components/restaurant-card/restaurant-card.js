@@ -33,7 +33,7 @@ const cardContent = `
 
 class RestaurantCard extends HTMLElement {
   static get observedAttributes() {
-    return ["id", "name", "type", "location", "pricerange", "timerange"];
+    return ["id", "name", "type", "location", "pricerange", "timerange", "dishes"];
   }
   constructor() {
     super();
@@ -44,8 +44,23 @@ class RestaurantCard extends HTMLElement {
 
   connectedCallback() {
     this.shadowRoot.querySelector(".menu").addEventListener("click", () => {
-      const id = this.getAttribute("id");
-      window.location.href = `/pages/menu/menu.html?restaurant=${encodeURIComponent(id)}`;
+      let dishes = [];
+      try {
+        dishes = JSON.parse(this.getAttribute("dishes"));
+      } catch (e) {
+        console.error("Invalid dishes attribute", e);
+      }
+
+      const restaurant = {
+        id: this.getAttribute("id"),
+        name: this.getAttribute("name"),
+        type: this.getAttribute("type"),
+        location: this.getAttribute("location"),
+        dishes,
+      }
+      console.log(dishes)
+      localStorage.setItem("selectedRestaurant", JSON.stringify(restaurant));
+      window.location.href = `/pages/menu/menu.html?restaurant=${encodeURIComponent(restaurant.id)}`;
     });
 
     for (const attr of RestaurantCard.observedAttributes) {
