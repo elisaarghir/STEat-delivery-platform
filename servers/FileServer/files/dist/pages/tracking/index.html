@@ -1,38 +1,23 @@
 <!DOCTYPE html>
-<html lang="fr">
-    <head>
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Suivi de commande</title>
-        <link rel="stylesheet" href="./tracking.css">
-        <script type="module" src="./tracking.js"></script>
-        <script src="/components/header/header.js" defer></script>
-    </head>
-    <body>
-        <site-header></site-header>
-        <main>
-            <p id="tracking-message" role="status">Chargement de la commande…</p>
-            <div id="order-details" hidden>
-            <section>
-                <h1 id="delivery-id"></h1>
-                <h2 id="restaurant-name"></h2>
-                <ul id="order-items"></ul>
-            </section>
-            <section>
-                <h2>Statut et étapes</h2>
-                <ol id="delivery-steps">
-                    <li data-status="PENDING">En attente</li>
-                    <li data-status="IN_PROGRESS">Livraison en cours</li>
-                    <li id="final-step" data-status="SUCCESS">Livrée</li>
-                </ol>
-            </section>
-            <section>
-                <h2>Livraison</h2>
-                <p id="delivery-time"></p>
-                <p id="delivery-address"></p>
-            </section>
-            </div>
-            <noscript>Activez JavaScript pour consulter le suivi.</noscript>
-        </main>
-    </body>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Order Tracking</title>
+    <link rel="stylesheet" href="./tracking.css">
+    <script type="module" src="./tracking.js"></script>
+    <script src="/components/header/header.js" defer></script>
+</head>
+
+<body>
+    <site-header></site-header>
+    <main>
+        <h1 id="delivery-id" class="title">Order Tracking</h1>
+        <a class="back" href="/pages/orders/">← Go back</a>
+        <p id="tracking-message" role="status">Order loading...</p>
+        <order-tracking id="order-details" hidden></order-tracking>
+    </main>
+</body>
+
 </html>
