@@ -8,5 +8,5 @@ public interface IGatewayContract
 {
     [OperationContract]
     [WebInvoke(Method = "*", UriTemplate = "*", BodyStyle = WebMessageBodyStyle.Bare)]
-    Stream Forward(Stream body);
+    Task<Stream> Forward(Stream body);
 }

@@ -25,7 +25,7 @@ public class GatewayService : IGatewayContract
         _logger = logger;
     }
 
-    public Stream Forward(Stream body)
+    public async Task<Stream> Forward(Stream body)
     {
         var web = WebOperationContext.Current;
         var incoming = web.IncomingRequest;
@@ -83,7 +83,7 @@ public class GatewayService : IGatewayContract
         HttpResponseMessage response;
         try
         {
-            response = _http.Send(forwarded, HttpCompletionOption.ResponseHeadersRead);
+            response = await _http.SendAsync(forwarded, HttpCompletionOption.ResponseHeadersRead);
         }
         catch (Exception ex)
         {
@@ -104,6 +104,6 @@ public class GatewayService : IGatewayContract
         if (response.Content.Headers.ContentType is { } ct)
             outgoing.ContentType = ct.ToString();
 
-        return response.Content.ReadAsStream();
+        return await response.Content.ReadAsStreamAsync();
     }
 }

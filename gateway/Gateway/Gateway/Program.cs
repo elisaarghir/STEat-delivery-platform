@@ -7,6 +7,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.WebHost.UseUrls(builder.Configuration["URL:base"]
     ?? throw new InvalidOperationException("URL:base manquant dans appsettings"));
+builder.WebHost.ConfigureKestrel(options => options.AllowSynchronousIO = true);
 
 var settings = builder.Configuration.GetSection("Gateway").Get<GatewaySettings>()
     ?? throw new InvalidOperationException("Section Gateway manquante dans appsettings");
@@ -19,6 +20,7 @@ builder.Services.AddSingleton(new HttpClient(new HttpClientHandler
     UseCookies = false
 }));
 
+builder.Services.AddTransient<GatewayService>();
 builder.Services.AddServiceModelServices();
 builder.Services.AddServiceModelWebServices();
 
@@ -31,7 +33,8 @@ app.UseServiceModel(serviceBuilder =>
         new WebHttpBinding
         {
             TransferMode = TransferMode.Streamed,
-            MaxReceivedMessageSize = long.MaxValue
+            MaxReceivedMessageSize = long.MaxValue,
+            ContentTypeMapper = new RawContentTypeMapper()
         },
         "");
 });
