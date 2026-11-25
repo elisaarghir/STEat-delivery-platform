@@ -19,7 +19,7 @@ public interface IDeliveryService
 {
     [OperationContract]
     [WebInvoke(Method = "POST",
-               UriTemplate = "askForDelivery",
+               UriTemplate = "delivery/request",
                RequestFormat = WebMessageFormat.Json,
                ResponseFormat = WebMessageFormat.Json,
                BodyStyle = WebMessageBodyStyle.Bare)]

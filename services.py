@@ -29,7 +29,22 @@ else:
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(errors="replace")
 
-COLORS = ["\033[36m", "\033[33m", "\033[32m", "\033[35m", "\033[34m", "\033[91m", "\033[96m"]
+# Palette ANSI 256 couleurs, choisie pour que les teintes soient bien distinctes les unes des autres.
+# Si le nombre de services dépasse la taille de la palette, les couleurs se répètent (ajoutez-en au besoin).
+COLORS = [f"\033[38;5;{n}m" for n in (
+    45,   # cyan
+    214,  # orange
+    78,   # vert
+    170,  # rose
+    75,   # bleu clair
+    220,  # jaune
+    141,  # violet
+    203,  # rouge saumon
+    118,  # vert citron
+    37,   # turquoise foncé
+    180,  # beige
+    105,  # indigo
+)]
 RESET = "\033[0m"
 
 

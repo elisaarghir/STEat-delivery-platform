@@ -21,11 +21,12 @@ Green delivery service: couriers only walk or use JCDecaux bikes. Every server i
 | tracking  | 8005  | live position of a delivery |
 | courier   | 8006  | couriers (CRUD + available / unavailable) |
 | cache     | 8007  | cache in front of JCDecaux and OpenRouteService (stations, geocoding, directions) |
+| gateway   | 8080  | Intercepts every requests of PS7, and redirect them to the right server |
 | ActiveMQ  | 61616 | events (new jobs, job accepted, positions), web console on 8161 |
 
 ## How to run everything
 
-### 1. Publish the servers
+### 1. Publish the servers and gateway
 
 `services.py` starts the programs from the `Releases` folder. This folder is not on Git, so everyone has to create it.
 Do it the first time and after every `git pull` that changes the code (stop the servers first):
@@ -39,6 +40,7 @@ dotnet publish servers/order     -c Release -o Releases/order
 dotnet publish servers/quote     -c Release -o Releases/quote
 dotnet publish servers/core      -c Release -o Releases/core
 dotnet publish servers/tracking  -c Release -o Releases/tracking
+dotnet publish gateway/Gateway/Gateway -c Release -o Releases/gateway
 ```
 
 ### 2. Start ActiveMQ (in its own terminal)

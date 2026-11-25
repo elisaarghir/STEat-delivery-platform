@@ -8,6 +8,7 @@
     "order/order.exe",
     "quote/quote.exe",
     "core/core.exe",
-    "tracking/tracking.exe"
+    "tracking/tracking.exe",
+    "gateway/Gateway.exe"
   ]
 }
