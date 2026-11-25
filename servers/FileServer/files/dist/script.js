@@ -8,8 +8,32 @@ async function getRestaurants() {
   const data = await response.json();
   return data;
 }
+async function getAllUser() {
+  const response = await fetch(`http://localhost:9001/api/user/get`);
+  if (!response.ok) {
+    throw new Error("Failed to fetch restaurants");
+  }
+
+  const data = await response.json();
+  return data;
+}
+
+async function getUser(id) {
+  const response = await fetch(`http://localhost:9001/api/user/${id}/get`);
+  if (!response.ok) {
+    throw new Error("Failed to fetch restaurants");
+  }
+
+  const data = await response.json();
+  return data;
+}
 
 const list = document.getElementById("list");
+
+getAllUser().then((data) => {
+  const userId = data[0].id;
+  localStorage.setItem("userId", userId);
+});
 
 getRestaurants().then((data) => {
   console.log(data);

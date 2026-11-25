@@ -29,7 +29,7 @@ template.innerHTML = `
         <div class="delivery">
             <div><span class="label">Estimated arrival</span><p class="time"></p></div>
             <div><span class="label">Time remaining until delivery</span><p class="remaining"></p></div>
-            <div><span class="label">Adresse</span><p class="address"></p></div>
+            <div><span class="label">adress</span><p class="address"></p></div>
         </div>
     </section>
     <section class="card map-placeholder">
