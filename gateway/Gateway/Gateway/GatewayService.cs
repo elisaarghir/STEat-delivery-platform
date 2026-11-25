@@ -36,25 +36,14 @@ public class GatewayService : IGatewayContract
         string path = requestUri.AbsolutePath;
 
         // Choix du serveur cible selon le début du chemin
-        string target;
-        string forwardedPath = pathAndQuery;
+        GatewayRoute? route = _settings.Routes
+            .Where(r => path.StartsWith(r.Prefix, StringComparison.OrdinalIgnoreCase))
+            .MaxBy(r => r.Prefix.Length);
 
-        if (path.StartsWith(_settings.CooPrefix, StringComparison.OrdinalIgnoreCase))
-        {
-            target = _settings.CooUrl;
-            if (_settings.StripCooPrefix)
-                forwardedPath = "/" + pathAndQuery[_settings.CooPrefix.Length..];
-        }
-        else if (path.StartsWith(_settings.Ps7Prefix, StringComparison.OrdinalIgnoreCase))
-        {
-            target = _settings.Ps7Url;
-            if (_settings.StripPs7Prefix)
-                forwardedPath = "/" + pathAndQuery[_settings.Ps7Prefix.Length..];
-        }
-        else
-        {
-            target = _settings.FrontUrl;
-        }
+        string target = route?.Url ?? _settings.FrontUrl;
+        string forwardedPath = route != null && route.Strip.Length > 0
+            ? pathAndQuery[route.Strip.Length..]
+            : pathAndQuery;
 
         var targetUri = new Uri(new Uri(target), forwardedPath);
         var method = new HttpMethod(incoming.Method);
