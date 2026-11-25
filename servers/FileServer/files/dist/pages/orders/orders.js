@@ -1,4 +1,5 @@
 import { getOrders, statusLabels } from '../../helpers/orders-api.js';
+import '../../components/order-card/order-card.js';
 
 const message = document.querySelector('#orders-message');
 const currentList = document.querySelector('#current-orders');
@@ -8,11 +9,12 @@ try {
     const orders = await getOrders();
     for (const order of orders) {
         const item = document.createElement('li');
-        const link = document.createElement('a');
-        const id = order.deliveryInfos.deliveryId;
-        link.href = `/pages/tracking/?id=${encodeURIComponent(id)}`;
-        link.textContent = `Commande n°${id}\nRestaurant : ${order.restaurant.name}\nStatus : ${statusLabels[order.deliveryStatus]}`;
-        item.append(link);
+        const card = document.createElement('order-card');
+        card.setAttribute('order-id', order.deliveryInfos.deliveryId);
+        card.setAttribute('restaurant', order.restaurant.name);
+        card.setAttribute('status', statusLabels[order.deliveryStatus] ?? 'Statut inconnu');
+        card.setAttribute('time', order.deliveryInfos.time.slice(0, 5));
+        item.append(card);
         const finished = ['SUCCESS', 'FAILED'].includes(order.deliveryStatus);
         (finished ? pastList : currentList).append(item);
     }
