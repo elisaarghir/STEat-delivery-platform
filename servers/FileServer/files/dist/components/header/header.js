@@ -8,6 +8,7 @@ const htmlContent = `
       <a href="/">Discover</a>
       <a href="/pages/checkout/checkout.html">Cart</a>
       <a href="/pages/orders/">Commands</a>
+      <a href="/pages/profil/">Profil</a>
     </div>
     </div>
   </nav>
