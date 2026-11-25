@@ -4,7 +4,8 @@ namespace CacheServer;
 public class CacheSettings
 {
     public required string OrsApiKey { get; init; }
-    public required string OrsBaseUrl { get; init; }
+    public required string OrsGeocodeUrl { get; init; }
+    public required string OrsDirectionsUrl { get; init; }
     public required string JcDecauxApiKey { get; init; }
     public required string JcDecauxBaseUrl { get; init; }
 
@@ -19,7 +20,9 @@ public class CacheSettings
         var settings = new CacheSettings
         {
             OrsApiKey = config["OpenRouteService:ApiKey"] ?? "",
-            OrsBaseUrl = (config["OpenRouteService:BaseUrl"] ?? "https://api.openrouteservice.org").TrimEnd('/'),
+            // api.openrouteservice.org was shut down on 2026-11-24 (HTTP 410): the services moved to api.heigit.org.
+            OrsGeocodeUrl = (config["OpenRouteService:GeocodeUrl"] ?? "https://api.heigit.org/pelias/v1/search").TrimEnd('/'),
+            OrsDirectionsUrl = (config["OpenRouteService:DirectionsUrl"] ?? "https://api.heigit.org/openrouteservice/v2/directions").TrimEnd('/'),
             JcDecauxApiKey = config["JcDecaux:ApiKey"]
                 ?? throw new InvalidOperationException("JcDecaux:ApiKey is missing in appsettings.json"),
             JcDecauxBaseUrl = (config["JcDecaux:BaseUrl"] ?? "https://api.jcdecaux.com/vls/v1").TrimEnd('/'),

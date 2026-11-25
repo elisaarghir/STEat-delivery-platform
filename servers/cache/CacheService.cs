@@ -98,9 +98,11 @@ public class CacheService : ICacheContract
     private async Task<GeoPoint> FetchGeocodeAsync(string text)
     {
         var stopwatch = Stopwatch.StartNew();
-        string url = $"{_settings.OrsBaseUrl}/geocode/search?api_key={Uri.EscapeDataString(_settings.OrsApiKey)}&text={Uri.EscapeDataString(text)}&size=1";
+        string url = $"{_settings.OrsGeocodeUrl}?text={Uri.EscapeDataString(text)}&size=1";
 
-        using var response = await _http.GetAsync(url);
+        using var httpRequest = new HttpRequestMessage(HttpMethod.Get, url);
+        httpRequest.Headers.TryAddWithoutValidation("Authorization", _settings.OrsApiKey);
+        using var response = await _http.SendAsync(httpRequest);
         await EnsureSuccessAsync(response, "OpenRouteService geocoding");
 
         var json = await response.Content.ReadFromJsonAsync<JsonObject>();
@@ -157,7 +159,7 @@ public class CacheService : ICacheContract
             }
         };
 
-        using var httpRequest = new HttpRequestMessage(HttpMethod.Post, $"{_settings.OrsBaseUrl}/v2/directions/{profile}/geojson");
+        using var httpRequest = new HttpRequestMessage(HttpMethod.Post, $"{_settings.OrsDirectionsUrl}/{profile}/geojson");
         httpRequest.Headers.TryAddWithoutValidation("Authorization", _settings.OrsApiKey);
         httpRequest.Content = JsonContent.Create(body);
 
