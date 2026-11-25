@@ -38,18 +38,3 @@ body {
     position: sticky;
     top: 20px;
 }
-
-@media (max-width: 1300px) {
-    #list {
-        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-    }
-}
-
-@media (max-width: 900px) {
-    .grid {
-        grid-template-columns: 1fr;
-    }
-    #cart {
-        position: static;
-    }
-}
