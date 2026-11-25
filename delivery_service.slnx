@@ -5,6 +5,7 @@
   </Folder>
   <Folder Name="/Éléments de solution/">
     <File Path=".gitIgnore" />
+    <Project Path="servers/cache/cache.csproj" />
     <Project Path="servers/core/core.csproj" Id="7f774398-2294-4bd2-af8d-dc4d53ee52d2" />
     <Project Path="servers/courier/courier.csproj" />
     <Project Path="servers/Itenerary/Itinerary.csproj" Id="7c86d344-529c-4ec0-a8cd-fcecaa542f0d" />
