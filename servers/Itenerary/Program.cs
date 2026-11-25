@@ -14,7 +14,6 @@ public class Program
         builder.WebHost.UseUrls(baseUrl);
 
         builder.Services.AddServiceModelServices().AddServiceModelWebServices();
-        builder.Services.AddMemoryCache();
         builder.Services.AddHttpClient();
         builder.Services.AddTransient<ItineraryService>();
 
