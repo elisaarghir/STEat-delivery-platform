@@ -10,7 +10,6 @@
     <Project Path="servers/quote/quote.csproj" Id="c7b67c38-5546-4d98-9037-4f4e317b67e2" />
     <Project Path="servers/shared/DeliveryService.Shared/DeliveryService.Shared.csproj" Id="73e5e507-7e39-4970-af45-145e5ab3cdd6" />
     <Project Path="servers/tracking/tracking.csproj" />
-  </Folder>
-  <Project Path="servers/core/core.csproj" Id="7f774398-2294-4bd2-af8d-dc4d53ee52d2" />
-  <Project Path="servers/FileServer/FileServer.csproj" Id="59152d06-1e94-402f-bd0b-8e9b77a9f5d4" />
+    <Project Path="servers/FileServer/FileServer.csproj" Id="59152d06-1e94-402f-bd0b-8e9b77a9f5d4" />
+    </Folder>
 </Solution>
