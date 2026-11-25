@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SophiaTech Eats - Profil</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Epilogue:wght@700;800;900&family=Space+Grotesk:wght@400;600;700;800&family=Space+Mono:wght@700&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="profil.css">
+    <script src="/components/header/header.js" defer></script>
+    <script src="profil.js" defer></script>
+</head>
+
+<body>
+    <site-header></site-header>
+
+    <main class="container">
+        <h1 class="title">Mon Profil</h1>
+
+        <div class="profile-card">
+            <div class="profile-header">
+                <div class="profile-header-info">
+                    <span class="badge">Client</span>
+                    <h2 class="profile-name">Jean Dupont</h2>
+                </div>
+            </div>
+
+            <form class="profile-form" id="profile-form" autocomplete="off">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="prenom" class="label">Prénom</label>
+                        <input type="text" id="prenom" name="prenom" value="Jean" placeholder="Votre prénom" required />
+                    </div>
+                    <div class="form-group">
+                        <label for="nom" class="label">Nom</label>
+                        <input type="text" id="nom" name="nom" value="Dupont" placeholder="Votre nom" required />
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="telephone" class="label">Numéro de téléphone</label>
+                    <input type="tel" id="telephone" name="telephone" value="06 12 34 56 78"
+                        placeholder="Ex: 06 12 34 56 78" required />
+                </div>
+
+                <div class="form-group">
+                    <label for="adresse" class="label">Adresse de livraison</label>
+                    <textarea id="adresse" name="adresse" rows="3" placeholder="Votre adresse complète" required>930 Route des Colles, Bâtiment Forum, 06410 Biot</textarea>
+                </div>
+
+                <div class="form-actions">
+                    <button type="submit" class="btn-save">Enregistrer</button>
+                </div>
+            </form>
+        </div>
+    </main>
+</body>
+
+</html>

@@ -26,14 +26,14 @@ const cardContent = `
           <p class="timeRange"></p>
         </div>
       </div>
-      <button class="menu">View Menu</button>
+      <button class="menu" href="/pages/menu/menu.html">View Menu</button>
     </div>
   </template>
   `;
 
 class RestaurantCard extends HTMLElement {
   static get observedAttributes() {
-    return ["name", "type", "location", "pricerange", "timerange"];
+    return ["id", "name", "type", "location", "pricerange", "timerange"];
   }
   constructor() {
     super();
@@ -42,8 +42,12 @@ class RestaurantCard extends HTMLElement {
     shadowRoot.appendChild(templateContent.cloneNode(true));
   }
 
-
   connectedCallback() {
+    this.shadowRoot.querySelector(".menu").addEventListener("click", () => {
+      const id = this.getAttribute("id");
+      window.location.href = `/pages/menu/menu.html?restaurant=${encodeURIComponent(id)}`;
+    });
+
     for (const attr of RestaurantCard.observedAttributes) {
       this.#render(attr, this.getAttribute(attr));
     }
@@ -52,6 +56,7 @@ class RestaurantCard extends HTMLElement {
   attributeChangedCallback(name, oldValue, newValue) {
     this.#render(name, newValue);
   }
+
   #render(attr, value) {
     const classes = { pricerange: "priceRange", timerange: "timeRange" };
     const el = this.shadowRoot?.querySelector(`.${classes[attr] ?? attr}`);

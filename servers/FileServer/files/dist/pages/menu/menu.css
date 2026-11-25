@@ -1,0 +1,40 @@
+body {
+    margin: 0;
+    background-color: #F5F5F0;
+}
+
+.title {
+    font-family: 'Epilogue', sans-serif;
+    font-weight: 900;
+    font-size: 1.4rem;
+    letter-spacing: -0.5px;
+    text-transform: uppercase;
+    background-color: #FF3B30;
+    color: white;
+    border-radius: 6px;
+    padding: 10px 30px;
+    border: 2px solid black;
+    box-shadow: 3px 3px 0px black;
+    width: fit-content;
+    margin: 20px;
+    transform: rotate(1deg);
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: 1fr 340px;
+    gap: 24px;
+    padding: 0 20px 20px 20px;
+    align-items: start;
+}
+
+#list {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+}
+
+#cart {
+    position: sticky;
+    top: 20px;
+}
