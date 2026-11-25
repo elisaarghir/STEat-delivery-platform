@@ -1,16 +1,23 @@
 const list = document.getElementById("list");
 let items = [];
 
-try {
-  const savedItems = JSON.parse(localStorage.getItem("cart") ?? "[]");
-  if (Array.isArray(savedItems)) items = savedItems;
-} catch {
-  items = [];
+function loadItems() {
+  try {
+    const savedItems = JSON.parse(localStorage.getItem("cart") ?? "[]");
+    items = Array.isArray(savedItems) ? savedItems : [];
+  } catch {
+    items = [];
+  }
 }
 
-if (items.length === 0) {
-  list.textContent = "Your cart is empty.";
-} else {
+function renderItems() {
+  list.replaceChildren();
+
+  if (items.length === 0) {
+    list.textContent = "Your cart is empty.";
+    return;
+  }
+
   for (const { dish, quantity } of items) {
     if (!dish) continue;
 
@@ -24,3 +31,26 @@ if (items.length === 0) {
     list.appendChild(dishCard);
   }
 }
+
+list.addEventListener("quantity-change", (event) => {
+  const dishName = event.target.getAttribute("name");
+  const itemIndex = items.findIndex(({ dish }) => dish?.name === dishName);
+  if (itemIndex === -1) return;
+
+  const quantity = Math.max(0, Number(event.detail?.quantity) || 0);
+  const dish = items[itemIndex].dish;
+  if (quantity === 0) {
+    items.splice(itemIndex, 1);
+  } else {
+    items[itemIndex] = { ...items[itemIndex], quantity };
+  }
+
+  localStorage.setItem("cart", JSON.stringify(items));
+  renderItems();
+  window.dispatchEvent(new CustomEvent("cart-change", {
+    detail: { dish, quantity },
+  }));
+});
+
+loadItems();
+renderItems();
