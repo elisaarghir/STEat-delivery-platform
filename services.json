@@ -1,0 +1,12 @@
+{
+  "releaseDirectory": "./Releases",
+  "services": [
+    "pricing/pricing.exe",
+    "courier/courier.exe",
+    "itinerary/itinerary.exe",
+    "order/order.exe",
+    "quote/quote.exe",
+    "core/core.exe",
+    "tracking/tracking.exe"
+  ]
+}
