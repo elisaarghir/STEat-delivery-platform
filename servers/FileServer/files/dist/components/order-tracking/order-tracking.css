@@ -1,7 +1,9 @@
-:host { display: grid; gap: 20px; }
+:host { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
 :host([hidden]) { display: none; }
 
-.card { grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+.card { grid-column: 1; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+.map-placeholder { grid-column: 2; grid-row: 1 / span 3; position: relative; padding: 0; overflow: hidden; }
+#delivery-map { position: absolute; inset: 0; }
 .restaurant, .items { margin: 0; }
 .summary > .label { margin: 0; }
 .items { padding-left: 20px; line-height: 1.8; }
@@ -33,6 +35,11 @@
 
 .delivery { display: flex; flex-wrap: wrap; gap: 24px 60px; }
 .address { font-weight: 700; }
+
+@media (max-width: 800px) {
+    :host { grid-template-columns: minmax(0, 1fr); }
+    .map-placeholder { grid-column: 1; grid-row: auto; min-height: 320px; }
+}
 
 @media (max-width: 480px) {
     .segments { font-size: 0.75rem; }

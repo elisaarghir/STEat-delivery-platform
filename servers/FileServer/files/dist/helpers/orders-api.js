@@ -1,3 +1,5 @@
+import routes from './mock-routes.js';
+
 // Mocks basés sur OrderInfos, DeliveryInfos, Location et DeliveryStatus du projet COO.
 // Ce sont des objets JS représentant les champs utilisés, pas un contrat HTTP existant.
 // PREPARING est le nouveau statut à ajouter au backend COO.
@@ -17,6 +19,7 @@ const menus = [
 const deliveryIds = ['1042', '1057', '1083', '1126', '1159'];
 const orders = ['PENDING', 'IN_PROGRESS', 'SUCCESS', 'FAILED', 'PREPARING'].map((deliveryStatus, index) => {
     const menu = menus[index % menus.length];
+    const route = routes[index % routes.length];
     return {
     deliveryInfos: {
         deliveryId: deliveryIds[index], time: '12:30:00', location: userProfile.location
@@ -34,6 +37,13 @@ const orders = ['PENDING', 'IN_PROGRESS', 'SUCCESS', 'FAILED', 'PREPARING'].map(
         location: { city: 'Lyon', road: 'Rue du Campus', number: index + 1 }
     },
     deliveryStatus,
+    // Positions de démonstration recalées sur les rues du trajet enregistré.
+    mockPositions: {
+        restaurant: route.points[0],
+        client: route.points.at(-1),
+        courier: route.points[route.courierIndex]
+    },
+    mockRoute: route.points,
     // Instantanés fictifs : l'horloge est figée pour chaque statut.
     mockTiming: {
         startedAt: '12:00', preparationMinutes: [10, 15, 12, 10, 15][index],

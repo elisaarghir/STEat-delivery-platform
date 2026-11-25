@@ -3,6 +3,7 @@ import { statusLabels } from '../../helpers/orders-api.js';
 const template = document.createElement('template');
 template.innerHTML = `
     <link rel="stylesheet" href="/components/order-card/order-card.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
     <link rel="stylesheet" href="/components/order-tracking/order-tracking.css">
     <section class="card summary">
         <span class="label">Restaurant</span>
@@ -31,6 +32,9 @@ template.innerHTML = `
             <div><span class="label">Adresse</span><p class="address"></p></div>
         </div>
     </section>
+    <section class="card map-placeholder">
+        <div id="delivery-map" role="region" aria-label="Carte du restaurant, du client et du livreur">Chargement de la carte…</div>
+    </section>
 `;
 
 class OrderTracking extends HTMLElement {
@@ -53,6 +57,50 @@ class OrderTracking extends HTMLElement {
         this.renderTimeline(order);
         const { number, road, city } = deliveryInfos.location;
         root.querySelector('.address').textContent = `${number} ${road}, ${city}`;
+        this.renderMap(order);
+    }
+
+    async renderMap({ restaurant, mockPositions, mockRoute }) {
+        const container = this.shadowRoot.querySelector('#delivery-map');
+        try {
+            const L = await import('https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet-src.esm.js');
+            if (!this.isConnected) return;
+            this.mapObserver?.disconnect();
+            this.map?.remove();
+            container.textContent = '';
+            this.map = L.map(container, { scrollWheelZoom: false }).setView(mockPositions.client, 14);
+            L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                maxZoom: 19,
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+            }).addTo(this.map);
+            L.polyline(mockRoute, { color: '#8a2be2', weight: 5 }).addTo(this.map);
+            for (const [key, label, color] of [
+                ['restaurant', `Restaurant · ${restaurant.name}`, '#FF69B4'],
+                ['client', 'Client', '#ADD8E6'],
+                ['courier', 'Livreur', '#FFD60A']
+            ]) {
+                const text = document.createElement('span');
+                text.textContent = label;
+                L.circleMarker(mockPositions[key], { radius: 10, color: 'black', weight: 3, fillColor: color, fillOpacity: 1 })
+                    .addTo(this.map).bindTooltip(text, { permanent: true, direction: 'top', offset: [0, -10] });
+            }
+            this.mapObserver = new ResizeObserver(() => {
+                if (!container.clientWidth || !container.clientHeight) return;
+                this.map.invalidateSize();
+                this.map.fitBounds(mockRoute, { padding: [60, 60], maxZoom: 15 });
+            });
+            this.mapObserver.observe(container);
+        } catch {
+            this.mapObserver?.disconnect();
+            this.map?.remove();
+            container.textContent = 'Carte indisponible. Vérifiez votre connexion et rechargez la page.';
+        }
+    }
+
+    disconnectedCallback() {
+        this.mapObserver?.disconnect();
+        this.map?.remove();
+        this.map = null;
     }
 
     renderTimeline({ deliveryStatus: status, mockTiming: timing }) {
