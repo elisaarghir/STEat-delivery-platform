@@ -16,11 +16,13 @@ public class GatewayService : IGatewayContract
 
     private readonly GatewaySettings _settings;
     private readonly HttpClient _http;
+    private readonly ILogger<GatewayService> _logger;
 
-    public GatewayService(GatewaySettings settings, HttpClient http)
+    public GatewayService(GatewaySettings settings, HttpClient http, ILogger<GatewayService> logger)
     {
         _settings = settings;
         _http = http;
+        _logger = logger;
     }
 
     public Stream Forward(Stream body)
@@ -83,8 +85,9 @@ public class GatewayService : IGatewayContract
         {
             response = _http.Send(forwarded, HttpCompletionOption.ResponseHeadersRead);
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            _logger.LogError(ex, "[Gateway] {Method} {Uri} failed", method, targetUri);
             outgoing.StatusCode = HttpStatusCode.BadGateway;
             return Stream.Null;
         }

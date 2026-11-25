@@ -11,7 +11,8 @@ namespace ItineraryServer
     [ServiceBehavior(InstanceContextMode = InstanceContextMode.PerCall, IncludeExceptionDetailInFaults = true)] // TODO: remove IncludeExceptionDetailInFaults once debugged
     public class ItineraryService : IItineraryContract
     {
-        private const string OrsBaseUrl = "https://api.openrouteservice.org";
+        private readonly string _orsDirectionsUrl;
+        private readonly string _orsGeocodeUrl;
 
         // One lock per JCDecaux contract (static: the service instance is created for every call).
         private static readonly ConcurrentDictionary<string, SemaphoreSlim> StationLocks = new();
@@ -37,6 +38,8 @@ namespace ItineraryServer
             try
             {
                 _orsApiKey = config["OpenRouteService:ApiKey"] ?? string.Empty;
+                _orsDirectionsUrl = (config["OpenRouteService:BaseUrl"] ?? "https://api.heigit.org/openrouteservice").TrimEnd('/');
+                _orsGeocodeUrl = (config["OpenRouteService:GeocodeUrl"] ?? "https://api.heigit.org/pelias/v1").TrimEnd('/');
                 _jcDecauxApiKey = config["JcDecaux:ApiKey"]
                     ?? throw new InvalidOperationException("JcDecaux:ApiKey is missing in appsettings.json");
                 _jcDecauxBaseUrl = (config["JcDecaux:BaseUrl"] ?? "https://api.jcdecaux.com/vls/v1").TrimEnd('/');
@@ -170,7 +173,7 @@ namespace ItineraryServer
             _logger.LogInformation("[ORS] Geocoding '{Address}'", text);
             var stopwatch = Stopwatch.StartNew();
 
-            string url = $"{OrsBaseUrl}/geocode/search?api_key={Uri.EscapeDataString(_orsApiKey)}&text={Uri.EscapeDataString(text)}&size=1";
+            string url = $"{_orsGeocodeUrl}/search?api_key={Uri.EscapeDataString(_orsApiKey)}&text={Uri.EscapeDataString(text)}&size=1";
             using var response = await _httpClient.GetAsync(url);
             await EnsureSuccessAsync(response, "OpenRouteService geocoding");
 
@@ -283,7 +286,7 @@ namespace ItineraryServer
                 }
             };
 
-            using var request = new HttpRequestMessage(HttpMethod.Post, $"{OrsBaseUrl}/v2/directions/{profile}/geojson");
+            using var request = new HttpRequestMessage(HttpMethod.Post, $"{_orsDirectionsUrl}/v2/directions/{profile}/geojson");
             if (!string.IsNullOrWhiteSpace(_orsApiKey))
                 request.Headers.TryAddWithoutValidation("Authorization", _orsApiKey);
             request.Content = JsonContent.Create(requestBody);
