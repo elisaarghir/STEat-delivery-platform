@@ -20,6 +20,7 @@ Green delivery service: couriers only walk or use JCDecaux bikes. Every server i
 | itinerary | 8004  | route between two addresses (walk / bike) |
 | tracking  | 8005  | live position of a delivery |
 | courier   | 8006  | couriers (CRUD + available / unavailable) |
+| cache     | 8007  | cache in front of JCDecaux and OpenRouteService (stations, geocoding, directions) |
 | gateway   | 8080  | Intercepts every requests of PS7, and redirect them to the right server |
 | ActiveMQ  | 61616 | events (new jobs, job accepted, positions), web console on 8161 |
 
@@ -31,6 +32,7 @@ Green delivery service: couriers only walk or use JCDecaux bikes. Every server i
 Do it the first time and after every `git pull` that changes the code (stop the servers first):
 
 ```powershell
+dotnet publish servers/cache     -c Release -o Releases/cache
 dotnet publish servers/pricing   -c Release -o Releases/pricing
 dotnet publish servers/courier   -c Release -o Releases/courier
 dotnet publish servers/Itenerary -c Release -o Releases/itinerary
@@ -38,7 +40,7 @@ dotnet publish servers/order     -c Release -o Releases/order
 dotnet publish servers/quote     -c Release -o Releases/quote
 dotnet publish servers/core      -c Release -o Releases/core
 dotnet publish servers/tracking  -c Release -o Releases/tracking
-dotnet publish gateway/Gateway  -c Release -o Releases/gateway
+dotnet publish gateway/Gateway/Gateway -c Release -o Releases/gateway
 ```
 
 ### 2. Start ActiveMQ (in its own terminal)

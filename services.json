@@ -1,6 +1,7 @@
 {
   "releaseDirectory": "./Releases",
   "services": [
+    "cache/cache.exe",
     "pricing/pricing.exe",
     "courier/courier.exe",
     "itinerary/itinerary.exe",
