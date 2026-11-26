@@ -26,6 +26,28 @@ Green delivery service: couriers only walk or use JCDecaux bikes. Every server i
 
 ## How to run everything
 
+### Frontend tracking (through the gateway)
+
+Start ActiveMQ, PS7 (`py services.py start`), FileServer on 8081, then the COO Java HTTP
+server (`mvn compile exec:java@server` in the Java repository).
+Java's `DemoOrders.populate` initializes five demo orders in `OrderSaver`, with their PS7
+delivery UUIDs. Then open `http://localhost:8080/pages/orders/`.
+The demo reuses COO's original restaurants/dishes: Pasta Palace (R1), Burger Kung (R2),
+and Falafel (R3), at the exact coordinates from `lyon.json`, with delivery point L1.
+The frontend reads Alice's history from `/api/order/history/{userId}`. There are no frontend
+order fixtures, generated mapping files or UUIDs to enter. Reloading creates no data.
+
+Internet and configured Itinerary API keys are required to initialize the demo deliveries.
+Alice is hardcoded, without authentication. At startup there is one order per display state.
+Absolute timestamps are relative to startup time; Java simulates restaurant transitions and
+courier movement every second, using the durations and geometry of the PS7 itinerary.
+The frontend updates the countdown every second and reads states/positions every 5 seconds.
+Preparation and failure are COO states: a failed courier stops at its failure position, since
+PS7 has no failure state. Delivery completion is sent to PS7. The simulation stops with Java.
+The frontend uses relative `/ps7/` URLs. The gateway routes `orders`, `tracking` and
+`itinerary` to ports 8003, 8005 and 8004; other PS7 paths still go to Core on 8000.
+Backend addresses are configured in `gateway/Gateway/Gateway/appsettings.json`; no CORS is required.
+
 ### 1. Publish the servers and gateway
 
 `services.py` starts the programs from the `Releases` folder. This folder is not on Git, so everyone has to create it.
