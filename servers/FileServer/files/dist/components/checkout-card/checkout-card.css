@@ -1,5 +1,6 @@
 :host {
     --yellow: #FFD60A;
+    --yellow-b: #fff9dd;
     --red: #FF3B30;
     --pink: #FF69B4;
     --light-blue: #ADD8E6;
@@ -25,7 +26,7 @@
     flex-direction: column;
     justify-content: space-between;
     gap: 20px;
-    background: white;
+    background: var(--yellow-b);
     border: 4px solid black;
     border-radius: 6px;
     padding: 20px;
@@ -39,7 +40,7 @@ h2 {
     font-size: 1.4rem;
     letter-spacing: -0.5px;
     text-transform: uppercase;
-    background-color: var(--pink);
+    background-color: var(--yellow);
     color: black;
     border-radius: 6px;
     padding: 10px 30px;
@@ -69,17 +70,6 @@ h2 {
     gap: 12px;
 }
 
-.form-row {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 12px;
-}
-
-@media (max-width: 600px) {
-    .form-row {
-        grid-template-columns: 1fr;
-    }
-}
 
 .form-group {
     display: flex;

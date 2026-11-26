@@ -80,6 +80,10 @@ class DishCardMenu extends HTMLElement {
       this.#setQuantity(this.#quantity + 1);
     });
 
+    shadow.querySelector(".btn-in-cart").addEventListener("click", () => {
+      this.#setQuantity(this.#quantity + 1);
+    });
+
     shadow.querySelector(".btn-minus").addEventListener("click", () => {
       this.#setQuantity(this.#quantity - 1);
     });
@@ -147,7 +151,6 @@ class DishCardMenu extends HTMLElement {
       nameEl.textContent = name;
     }
 
-    // Update Metrics
     const costBox = this.shadowRoot.querySelector(".box.cost");
     if (costBox) {
       costBox.textContent = this.#formatPrice(this.#parsedCost);
