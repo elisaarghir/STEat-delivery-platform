@@ -156,7 +156,7 @@
         box-shadow: 0px 0px 0px black;
     }
 
-    /* Contrôleurs panier (quantité > 0) */
+    /* Cart controls (quantity > 0) */
     .cart-controls {
         display: flex;
         align-items: center;

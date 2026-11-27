@@ -1,7 +1,7 @@
 export const statusLabels = {
-    PENDING: 'Commande envoyée', PREPARING: 'Préparation en cours',
-    IN_PROGRESS: 'Livraison en cours', SUCCESS: 'Commande livrée',
-    FAILED: 'Échec de la livraison'
+    PENDING: 'Order sent', PREPARING: 'Preparing',
+    IN_PROGRESS: 'Out for delivery', SUCCESS: 'Delivered',
+    FAILED: 'Delivery failed'
 };
 
 async function request(url) {
@@ -10,13 +10,29 @@ async function request(url) {
     return response.json();
 }
 
+function compareOrdersByDateDesc(a, b) {
+    const timeA = Date.parse(a.timing?.estimatedArrivalAt ?? a.timing?.sentAt ?? '');
+    const timeB = Date.parse(b.timing?.estimatedArrivalAt ?? b.timing?.sentAt ?? '');
+    if (Number.isFinite(timeA) && Number.isFinite(timeB)) {
+        return timeB - timeA;
+    }
+    return (b.deliveryInfos?.time ?? '').localeCompare(a.deliveryInfos?.time ?? '');
+}
+
 export async function getOrders() {
-    // Alice reste l'utilisateur de démonstration, sans authentification.
+    // Alice remains the demo user, without authentication.
     const users = await request('/api/user/get');
     const user = users.find(user => user.name === 'Alice');
-    if (!user) throw new Error('Utilisateur Alice introuvable.');
+    if (!user) throw new Error('User Alice not found.');
     const orders = await request(`/api/order/history/${encodeURIComponent(user.id)}`);
-    return orders.map(order => ({ ...order, ps7Id: order.deliveryInfos.deliveryId }));
+    return orders
+        .slice()
+        .sort(compareOrdersByDateDesc)
+        .map((order, index, sorted) => ({
+            ...order,
+            orderNumber: sorted.length - index,
+            ps7Id: order.deliveryInfos.deliveryId
+        }));
 }
 
 export async function getOrderById(id) {

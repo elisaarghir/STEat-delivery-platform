@@ -11,7 +11,6 @@ if (!restaurant || String(restaurant.id) !== restaurantID) {
   console.error("Selected restaurant is missing or doesn't match the URL");
 } else {
   document.getElementById("name").textContent = `${restaurant.name}'s Menu`;
-  console.log(restaurant);
   for (const menuDish of restaurant.dishes) {
     const dish = { ...menuDish, restaurantId: restaurant.id, restaurantName: restaurant.name };
     const dishCard = document.createElement("dish-card-menu");

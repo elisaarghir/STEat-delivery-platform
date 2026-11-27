@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="en">
 
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SophiaTech Eats - Profil</title>
+    <title>SophiaTech Eats - Profile</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
@@ -19,29 +19,49 @@
     <site-header></site-header>
 
     <main class="container">
-        <h1 class="title">My Profile</h1>
+        <!-- LOGIN VIEW (shown when nobody is connected) -->
+        <div id="login-view" style="display: none;">
+            <h1 class="title">Login</h1>
 
-        <div class="profile-card">
-            <div class="profile-header">
-                <div class="profile-header-info">
-                    <span class="badge">Username</span>
-                    <input type="text" id="username" name="username" placeholder="Your username" required />
-                </div>
+            <div class="profile-card">
+                <form class="profile-form" id="login-form" autocomplete="off">
+                    <div class="form-group">
+                        <label for="login-username" class="label">Username</label>
+                        <input type="text" id="login-username" name="login-username" placeholder="Enter your username" required />
+                    </div>
+
+                    <div class="form-actions">
+                        <button type="submit" class="btn-save">Login</button>
+                    </div>
+                </form>
             </div>
+        </div>
 
-            <form class="profile-form" id="profile-form" autocomplete="off">
+        <!-- PROFILE VIEW (shown when user is connected) -->
+        <div id="profile-view" style="display: none;">
+            <h1 class="title">My Profile</h1>
 
-
-                <div class="form-group">
-                    <label for="adress" class="label">Shipping Address</label>
-                    <textarea id="adress" name="adress" rows="3" placeholder="Your shipping address"
-                        required></textarea>
+            <div class="profile-card">
+                <div class="profile-header">
+                    <div class="profile-header-info">
+                        <span class="badge">Username</span>
+                        <input type="text" id="username" name="username" placeholder="Your username" required />
+                    </div>
                 </div>
 
-                <div class="form-actions">
-                    <button type="submit" class="btn-save">Save</button>
-                </div>
-            </form>
+                <form class="profile-form" id="profile-form" autocomplete="off">
+                    <div class="form-group">
+                        <label for="adress" class="label">Shipping Address</label>
+                        <textarea id="adress" name="adress" rows="3" placeholder="Your shipping address"
+                            required></textarea>
+                    </div>
+
+                    <div class="form-actions">
+                        <button type="submit" class="btn-save">Save</button>
+                        <button type="button" id="btn-logout" class="btn-save" style="background-color: var(--red); color: white;">Disconnect</button>
+                    </div>
+                </form>
+            </div>
         </div>
     </main>
 </body>

@@ -42,3 +42,19 @@ main > section > h2 {
     margin: 20px;
     transform: rotate(1deg);
 }
+
+.empty-orders {
+    width: fit-content;
+    margin: 0;
+    padding: 14px 22px;
+    background-color: #fff9dd;
+    color: #000000;
+    font-family: 'Epilogue', 'Arial Black', sans-serif;
+    font-weight: 900;
+    font-size: 1.1rem;
+    letter-spacing: -0.3px;
+    text-transform: uppercase;
+    border: 3px solid black;
+    border-radius: 6px;
+    box-shadow: 3px 3px 0px black;
+}

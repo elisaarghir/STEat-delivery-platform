@@ -25,6 +25,6 @@ export async function getRoute(delivery) {
     const points = route.legs.flatMap(leg =>
         JSON.parse(leg.geometryGeoJson).coordinates.map(([lng, lat]) => [lat, lng]));
     if (!points.length || !Number.isFinite(route.totalDistanceSeconds) || route.totalDistanceSeconds <= 0)
-        throw new Error('Itinéraire PS7 indisponible.');
+        throw new Error('PS7 route unavailable.');
     return { points, minutes: Math.ceil(route.totalDistanceSeconds / 60) };
 }

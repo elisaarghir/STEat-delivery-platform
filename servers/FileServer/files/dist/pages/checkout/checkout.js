@@ -14,7 +14,20 @@ function renderItems() {
   list.replaceChildren();
 
   if (items.length === 0) {
-    list.textContent = "Your cart is empty.";
+    const emptyState = document.createElement("div");
+    emptyState.className = "empty-cart";
+
+    const message = document.createElement("p");
+    message.className = "empty-cart-message";
+    message.textContent = "Your cart is empty.";
+
+    const browseButton = document.createElement("a");
+    browseButton.className = "empty-cart-btn";
+    browseButton.href = "/index.html";
+    browseButton.textContent = "Discover Restaurants";
+
+    emptyState.append(message, browseButton);
+    list.appendChild(emptyState);
     return;
   }
 

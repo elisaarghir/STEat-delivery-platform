@@ -8,35 +8,10 @@ async function getRestaurants() {
   const data = await response.json();
   return data;
 }
-async function getAllUser() {
-  const response = await fetch(`/api/user/get`);
-  if (!response.ok) {
-    throw new Error("Failed to fetch restaurants");
-  }
-
-  const data = await response.json();
-  return data;
-}
-
-async function getUser(id) {
-  const response = await fetch(`/api/user/${id}/get`);
-  if (!response.ok) {
-    throw new Error("Failed to fetch restaurants");
-  }
-
-  const data = await response.json();
-  return data;
-}
 
 const list = document.getElementById("list");
 
-getAllUser().then((data) => {
-  const userId = data[0].id;
-  localStorage.setItem("userId", userId);
-});
-
 getRestaurants().then((data) => {
-  console.log(data);
   data.forEach(({ id, name, type, location, priceRange, timeRange, dishes }) => {
     const card = document.createElement("restaurant-card");
     card.setAttribute("id", id);

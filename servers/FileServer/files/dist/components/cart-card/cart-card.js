@@ -7,11 +7,11 @@ const cartContent = `
       <p class="message" role="status" aria-live="polite"></p>
       <template id="item-template">
         <li>
-          <button class="remove-btn" title="Supprimer tout">✕</button>
+          <button class="remove-btn" title="Remove all">✕</button>
           <span class="item-info"></span>
           <div class="item-actions">
-            <button class="decrease-btn" title="Diminuer">-</button>
-            <button class="increase-btn" title="Ajouter">+</button>
+            <button class="decrease-btn" title="Decrease">-</button>
+            <button class="increase-btn" title="Increase">+</button>
           </div>
         </li>
       </template>

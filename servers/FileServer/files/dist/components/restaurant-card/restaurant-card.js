@@ -58,7 +58,6 @@ class RestaurantCard extends HTMLElement {
         location: this.getAttribute("location"),
         dishes,
       }
-      console.log(dishes)
       localStorage.setItem("selectedRestaurant", JSON.stringify(restaurant));
       window.location.href = `/pages/menu/menu.html?restaurant=${encodeURIComponent(restaurant.id)}`;
     });
