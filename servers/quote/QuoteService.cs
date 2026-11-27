@@ -66,6 +66,16 @@ public class QuoteService : IQuoteContract
         var now = DateTime.UtcNow;
         var validUntil = now + _validity;
 
+        string? requestedDeliveryTime = null;
+        if (TryParseRequestedTime(request.RequestedDeliveryTime, out var requested))
+        {
+            var earliest = now.AddMinutes(estimatedMinutes);
+            if (requested < earliest.AddMinutes(-1))
+                throw new WebFaultException<string>(
+                    $"The delivery cannot arrive before {earliest:o} ({estimatedMinutes} min from now).", HttpStatusCode.Conflict);
+            requestedDeliveryTime = requested.ToString("o");
+        }
+
         var quote = new DeliveryQuote
         {
             Id = Guid.NewGuid().ToString("N"),
@@ -76,7 +86,8 @@ public class QuoteService : IQuoteContract
             RestaurantAddress = request.RestaurantAddress,
             UserAddress = request.UserAddress,
             CreatedAt = now.ToString("o"),
-            ValidUntil = validUntil.ToString("o")
+            ValidUntil = validUntil.ToString("o"),
+            RequestedDeliveryTime = requestedDeliveryTime
         };
 
         QuoteStore.RemoveExpiredBefore(now - _validity);
@@ -117,6 +128,20 @@ public class QuoteService : IQuoteContract
             throw new FaultException("Restaurant and user addresses need a street number, a street name, a postal code and a city.");
         if (request.PreparationTimeMinutes < 0)
             throw new FaultException("Preparation time cannot be negative.");
+        if (!string.IsNullOrWhiteSpace(request.RequestedDeliveryTime) && !TryParseRequestedTime(request.RequestedDeliveryTime, out _))
+            throw new WebFaultException<string>(
+                $"requestedDeliveryTime '{request.RequestedDeliveryTime}' is not a date with a time zone, e.g. 2026-11-27T13:30:00+01:00.", HttpStatusCode.BadRequest);
+    }
+
+    private static bool TryParseRequestedTime(string? value, out DateTime utc)
+    {
+        utc = default;
+        if (string.IsNullOrWhiteSpace(value)
+            || !DateTimeOffset.TryParse(value, System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None, out var parsed))
+            return false;
+        utc = parsed.UtcDateTime;
+        return true;
     }
 
     private async Task<List<Leg>> GetLegsAsync(Address origin, Address destination)

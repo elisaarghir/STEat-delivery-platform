@@ -39,7 +39,8 @@ public class DeliveryService : IDeliveryService
                 Items = request.Items,
                 RestaurantAddress = request.RestaurantAddress,
                 UserAddress = request.UserAddress,
-                PreparationTimeMinutes = request.PreparationTimeMinutes
+                PreparationTimeMinutes = request.PreparationTimeMinutes,
+                RequestedDeliveryTime = request.RequestedDeliveryTime
             });
 
             // 2. Ask the order service to create the order from that quote.
@@ -79,7 +80,8 @@ public class DeliveryService : IDeliveryService
             Price = (double)quote.Price,
             RestaurantLocation = quote.RestaurantAddress,
             UserLocation = quote.UserAddress,
-            EstimatedDeliveryMinutes = quote.EstimatedDeliveryMinutes
+            EstimatedDeliveryMinutes = quote.EstimatedDeliveryMinutes,
+            RequestedDeliveryTime = quote.RequestedDeliveryTime
         });
     }
 
@@ -96,7 +98,12 @@ public class DeliveryService : IDeliveryService
 
         using var response = await Http.PostAsync(url, content);
         if (!response.IsSuccessStatusCode)
-            throw new HttpRequestException($"{url} returned {(int)response.StatusCode}: {await response.Content.ReadAsStringAsync()}");
+        {
+            string error = await response.Content.ReadAsStringAsync();
+            if ((int)response.StatusCode is >= 400 and < 500)
+                throw new WebFaultException<string>(error.Trim('"'), response.StatusCode);
+            throw new HttpRequestException($"{url} returned {(int)response.StatusCode}: {error}");
+        }
 
         await using var reply = await response.Content.ReadAsStreamAsync();
         return (TResponse)new DataContractJsonSerializer(typeof(TResponse)).ReadObject(reply)!;
