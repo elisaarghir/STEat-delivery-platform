@@ -226,21 +226,6 @@ ul,
     color: var(--grey);
 }
 
-.message:not(:empty) {
-    background: #fff0f0;
-    color: var(--red);
-    border: 2px solid black;
-    box-shadow: 2px 2px 0px black;
-    padding: 8px 12px;
-    font-weight: 700;
-    margin: 0;
-}
-
-.message.success {
-    background: #e6f9ed;
-    color: #155724;
-    border: 2px solid #1e7e34;
-}
 
 .confirm-btn {
     box-sizing: border-box;

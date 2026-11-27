@@ -35,7 +35,7 @@ const checkoutContent = `
         <p class="time"></p>
       </div>
 
-      <p class="message" role="status" aria-live="polite"></p>
+
       <button class="confirm-btn">Confirm Order</button>
 
       <div class="popup-overlay" id="order-popup" hidden>
@@ -197,30 +197,39 @@ class CheckoutCard extends HTMLElement {
     return body;
   }
 
-  #handleConfirmOrder() {
-    const messageEl = this.shadowRoot.querySelector(".message");
-    const popup = this.shadowRoot.querySelector("#order-popup");
+  async #addDish(orderId, name, quantity) {
+    const response = await fetch(`/api/order/${orderId}/dish/add`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ dishName: name, amount: quantity })
+    });
 
+    const body = await response.json().catch(() => null);
+    if (!response.ok) {
+      throw new Error(body?.message ?? `Request failed (${response.status})`);
+    }
+    return body;
+  }
+
+  #handleConfirmOrder() {
+    const popup = this.shadowRoot.querySelector("#order-popup");
     if (this.#items.size === 0) {
-      if (messageEl) {
-        messageEl.className = "message error";
-        messageEl.textContent = "Your cart is empty. Add dishes before confirming.";
-      }
       return;
     }
 
-    if (messageEl) {
-      this.#createOrder(this.#user.id, this.#restaurant.id)
-        .then(() => {
-          messageEl.className = "message success";
-          messageEl.textContent = `Order confirmed! Delivery to: ${this.#user.location.city + ", " + this.#user.location.road + ", " + this.#user.location.number}.`;
-          popup?.removeAttribute("hidden");
-        })
-        .catch(() => {
-          messageEl.className = "message error";
-          messageEl.textContent = "Failed to confirm order. Please try again.";
-        });
-    }
+    this.#createOrder(this.#user.id, this.#restaurant.id)
+      .then((order) => {
+        localStorage.setItem("orderId", order.id);
+        popup?.removeAttribute("hidden");
+        localStorage.removeItem("cart");
+        for (const { dish, quantity } of this.#items.values()) {
+          this.#addDish(order.id, dish.name, quantity);
+          console.log(dish, quantity);
+        }
+      })
+      .catch(() => { });
 
     this.dispatchEvent(new CustomEvent("order-confirmed", {
       detail: {
