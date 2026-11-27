@@ -9,6 +9,7 @@
     "quote/quote.exe",
     "core/core.exe",
     "tracking/tracking.exe",
+    "fileserver/FileServer.exe",
     "gateway/Gateway.exe"
   ]
 }

@@ -6,6 +6,7 @@ Green delivery service: couriers only walk or use JCDecaux bikes. Every server i
 
 - .NET 8 SDK
 - Python 3 (for `services.py`)
+- Node.js and npm (to build the frontend CSS)
 - Java + ActiveMQ Classic (we use 5.19.11)
 - An internet connection (Itinerary calls OpenRouteService and JCDecaux)
 
@@ -22,14 +23,16 @@ Green delivery service: couriers only walk or use JCDecaux bikes. Every server i
 | courier   | 8006  | couriers (CRUD + available / unavailable) |
 | cache     | 8007  | cache in front of JCDecaux and OpenRouteService (stations, geocoding, directions) |
 | gateway   | 8080  | Intercepts every requests of PS7, and redirect them to the right server |
+| FileServer | 8081 | serves the frontend files |
 | ActiveMQ  | 61616 | events (new jobs, job accepted, positions), web console on 8161 |
 
 ## How to run everything
 
 ### Frontend tracking (through the gateway)
 
-Start ActiveMQ, PS7 (`py services.py start`), FileServer on 8081, then the COO Java HTTP
-server (`mvn compile exec:java@server` in the Java repository).
+Start ActiveMQ, then run `py services.py start` to launch the PS7 services, FileServer
+and the gateway. Start the COO Java HTTP server with `mvn compile exec:java@server`
+in the Java repository.
 Open `http://localhost:8080/pages/orders/` to view Alice's order history from COO.
 A new COO database contains five fixed past orders. On first use, the Order service copies the
 matching deliveries from its bundled `initial/deliveries.json` to the local data directory.
@@ -55,6 +58,7 @@ Completed tracking entries still follow the existing cleanup retention policy.
 Do it the first time and after every `git pull` that changes the code (stop the servers first):
 
 ```powershell
+npm install --prefix servers/FileServer/files
 dotnet publish servers/cache     -c Release -o Releases/cache
 dotnet publish servers/pricing   -c Release -o Releases/pricing
 dotnet publish servers/courier   -c Release -o Releases/courier
@@ -63,6 +67,7 @@ dotnet publish servers/order     -c Release -o Releases/order
 dotnet publish servers/quote     -c Release -o Releases/quote
 dotnet publish servers/core      -c Release -o Releases/core
 dotnet publish servers/tracking  -c Release -o Releases/tracking
+dotnet publish servers/FileServer -c Release -o Releases/fileserver
 dotnet publish gateway/Gateway/Gateway -c Release -o Releases/gateway
 ```
 
