@@ -29,8 +29,10 @@ async function loadOrders() {
             }
         }
         message.textContent = '';
-    } catch {
-        message.textContent = 'Impossible de charger les commandes. Réessayez en rechargeant la page.';
+    } catch (error) {
+        currentList.replaceChildren();
+        pastList.replaceChildren();
+        message.textContent = error.message;
     }
     setTimeout(loadOrders, 5000);
 }

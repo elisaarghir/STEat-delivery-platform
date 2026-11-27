@@ -33,7 +33,7 @@ Green delivery service: couriers only walk or use JCDecaux bikes. Every server i
 Start ActiveMQ, then run `py services.py start` to launch the PS7 services, FileServer
 and the gateway. Start the COO Java HTTP server with `mvn compile exec:java@server`
 in the Java repository.
-Open `http://localhost:8080/pages/orders/` to view Alice's order history from COO.
+Select a user in Profile, then open `http://localhost:8080/pages/orders/` to view their order history from COO.
 A new COO database contains five fixed past orders. At startup, the Order service adds
 missing deliveries from its bundled `initial/deliveries.json` and keeps existing records.
 Use a fresh COO data directory if you want to try the sample orders alongside an existing setup.
@@ -41,6 +41,14 @@ The map requests the route from PS7. Internet access and Itinerary API keys are 
 The frontend uses relative `/ps7/` URLs. The gateway routes `orders`, `tracking` and
 `itinerary` to ports 8003, 8005 and 8004; other PS7 paths still go to Core on 8000.
 Backend addresses are configured in `gateway/Gateway/Gateway/appsettings.json`; no CORS is required.
+
+### Accelerated delivery demo
+
+Start the servers as described above and place an order with an available delivery slot.
+After payment, the site opens the tracking page. For a delivery that is still waiting for
+a courier, click **Simuler la livraison**. COO simulates two seconds of preparation, then
+the PS7 demo courier sends its position every second along the route and completes the
+delivery after five seconds.
 
 ### Persistent JSON data
 

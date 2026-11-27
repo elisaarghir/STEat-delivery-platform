@@ -11,12 +11,13 @@ async function request(url) {
 }
 
 export async function getOrders() {
-    // Alice reste l'utilisateur de démonstration, sans authentification.
-    const users = await request('/api/user/get');
-    const user = users.find(user => user.name === 'Alice');
-    if (!user) throw new Error('Utilisateur Alice introuvable.');
-    const orders = await request(`/api/order/history/${encodeURIComponent(user.id)}`);
-    return orders.map(order => ({ ...order, ps7Id: order.deliveryInfos.deliveryId }));
+    const userId = localStorage.getItem('userId');
+    if (!userId) throw new Error('Connectez-vous dans Profil pour consulter vos commandes.');
+    const orders = await request(`/api/order/history/${encodeURIComponent(userId)}`);
+    return orders.map(order => {
+        const id = order.deliveryInfos.deliveryId;
+        return { ...order, ps7Id: id.startsWith('UNAVAILABLE-') ? null : id };
+    });
 }
 
 export async function getOrderById(id) {

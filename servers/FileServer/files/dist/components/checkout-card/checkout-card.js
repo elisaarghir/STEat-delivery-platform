@@ -36,13 +36,15 @@ const checkoutContent = `
       </div>
 
 
-      <button class="confirm-btn">Confirm Order</button>
+      <button class="confirm-btn" disabled>Confirm Order</button>
+      <p class="message" role="status"></p>
 
       <div class="popup-overlay" id="order-popup" hidden>
         <div class="popup-content">
           <span class="popup-label">Choose delivery time</span>
           <div class="delivery-times"></div>
           <button class="popup-btn" hidden>Confirm the payment</button>
+          <p class="payment-message" role="status"></p>
         </div>
       </div>
     </div>
@@ -64,6 +66,7 @@ class CheckoutCard extends HTMLElement {
   #user = null;
   #selectedTime = null;
   #orderId = null;
+  #validated = false;
 
   constructor() {
     super();
@@ -75,7 +78,14 @@ class CheckoutCard extends HTMLElement {
   }
 
   async connectedCallback() {
-    await this.#loadUser();
+    const confirmBtn = this.shadowRoot.querySelector(".confirm-btn");
+    const message = this.shadowRoot.querySelector(".message");
+    try {
+      await this.#loadUser();
+    } catch (error) {
+      message.textContent = error.message;
+      return;
+    }
     this.#loadRestaurant();
     this.#loadItems();
     this.#renderDishes();
@@ -92,33 +102,30 @@ class CheckoutCard extends HTMLElement {
       }
     });
 
-    const confirmBtn = this.shadowRoot.querySelector(".confirm-btn");
-    confirmBtn?.addEventListener("click", () => this.#handleConfirmOrder());
+    confirmBtn.disabled = false;
+    confirmBtn.addEventListener("click", () => this.#handleConfirmOrder());
 
     const popup = this.shadowRoot.querySelector("#order-popup");
     const popupBtn = this.shadowRoot.querySelector(".popup-btn");
-    popupBtn?.addEventListener("click", () => {
-      if (this.#orderId) {
-        this.postDeliveryTime(this.#orderId, this.#selectedTime)
-          .then(() => {
-            this.postValidation(this.#orderId)
-              .then(() => {
-                this.postPayment(this.#orderId)
-                  .then(() => {
-                    popup?.setAttribute("hidden", "");
-                    window.location.href = "/pages/orders/index.html";
-                  })
-                  .catch((e) => {
-                    console.error("Failed to post payment:", e);
-                  });
-              })
-              .catch((e) => {
-                console.error("Failed to post validation:", e);
-              });
-          })
-          .catch((e) => {
-            console.error("Failed to post delivery time:", e);
-          });
+    popupBtn?.addEventListener("click", async () => {
+      if (!this.#orderId || !this.#selectedTime || popupBtn.disabled) return;
+      const message = this.shadowRoot.querySelector(".payment-message");
+      popupBtn.disabled = true;
+      message.textContent = "Confirming your order…";
+      try {
+        if (!this.#validated) {
+          await this.postDeliveryTime(this.#orderId, this.#selectedTime);
+          await this.postValidation(this.#orderId);
+          this.#validated = true;
+          this.shadowRoot.querySelectorAll(".time-btn").forEach(button => { button.disabled = true; });
+        }
+        const paid = await this.postPayment(this.#orderId);
+        window.location.href = paid?.deliveryId
+          ? `/pages/tracking/?id=${encodeURIComponent(paid.deliveryId)}`
+          : "/pages/orders/";
+      } catch (error) {
+        message.textContent = error.message;
+        popupBtn.disabled = false;
       }
     });
     popup?.addEventListener("click", (e) => {
@@ -149,12 +156,10 @@ class CheckoutCard extends HTMLElement {
     return time;
   }
 
-  getOrderItems() {
-    return Array.from(this.#items.values());
-  }
-
   async #loadUser() {
-    const savedUser = await getUserData(localStorage.getItem("userId"));
+    const userId = localStorage.getItem("userId");
+    if (!userId) throw new Error("Select a user in Profile before placing an order.");
+    const savedUser = await getUserData(userId);
 
     if (savedUser) {
       this.#user = savedUser;
@@ -215,7 +220,7 @@ class CheckoutCard extends HTMLElement {
     const body = await response.json().catch(() => null);
 
     if (!response.ok) {
-      throw new Error(body?.message ?? `Request failed (${response.status})`);
+      throw new Error(body?.error ?? body?.message ?? `Request failed (${response.status})`);
     }
 
     return body;
@@ -232,7 +237,7 @@ class CheckoutCard extends HTMLElement {
 
     const body = await response.json().catch(() => null);
     if (!response.ok) {
-      throw new Error(body?.message ?? `Request failed (${response.status})`);
+      throw new Error(body?.error ?? body?.message ?? `Request failed (${response.status})`);
     }
     return body;
   }
@@ -247,7 +252,7 @@ class CheckoutCard extends HTMLElement {
 
     const body = await response.json().catch(() => null);
     if (!response.ok) {
-      throw new Error(body?.message ?? `Request failed (${response.status})`);
+      throw new Error(body?.error ?? body?.message ?? `Request failed (${response.status})`);
     }
     return body;
   }
@@ -262,7 +267,7 @@ class CheckoutCard extends HTMLElement {
 
     const body = await response.json().catch(() => null);
     if (!response.ok) {
-      throw new Error(body?.message ?? `Request failed (${response.status})`);
+      throw new Error(body?.error ?? body?.message ?? `Request failed (${response.status})`);
     }
     return body;
   }
@@ -278,7 +283,7 @@ class CheckoutCard extends HTMLElement {
 
     const body = await response.json().catch(() => null);
     if (!response.ok) {
-      throw new Error(body?.message ?? `Request failed (${response.status})`);
+      throw new Error(body?.error ?? body?.message ?? `Request failed (${response.status})`);
     }
     return body;
   }
@@ -294,7 +299,7 @@ class CheckoutCard extends HTMLElement {
 
     const body = await response.json().catch(() => null);
     if (!response.ok) {
-      throw new Error(body?.message ?? `Request failed (${response.status})`);
+      throw new Error(body?.error ?? body?.message ?? `Request failed (${response.status})`);
     }
     return body;
   }
@@ -309,7 +314,7 @@ class CheckoutCard extends HTMLElement {
 
     const body = await response.json().catch(() => null);
     if (!response.ok) {
-      throw new Error(body?.message ?? `Request failed (${response.status})`);
+      throw new Error(body?.error ?? body?.message ?? `Request failed (${response.status})`);
     }
     return body;
   }
@@ -318,13 +323,20 @@ class CheckoutCard extends HTMLElement {
     const popup = this.shadowRoot.querySelector("#order-popup");
     const popupBtn = this.shadowRoot.querySelector(".popup-btn");
     const timesContainer = this.shadowRoot.querySelector(".delivery-times");
+    const confirmBtn = this.shadowRoot.querySelector(".confirm-btn");
+    const message = this.shadowRoot.querySelector(".message");
 
-    if (this.#items.size === 0) return;
+    if (!this.#items.size || !this.#restaurant?.id) {
+      message.textContent = "Add a dish from the menu before placing an order.";
+      return;
+    }
 
+    confirmBtn.disabled = true;
+    message.textContent = "Loading delivery times…";
     try {
       const order = await this.#createOrder(this.#user.id, this.#restaurant.id);
       this.#orderId = order.id;
-      localStorage.setItem("orderId", order.id);
+      this.#validated = false;
 
       for (const { dish, quantity } of this.#items.values()) {
         await this.#addDish(order.id, dish.name, quantity);
@@ -333,9 +345,12 @@ class CheckoutCard extends HTMLElement {
       await this.postLocation(order.id, this.#user.location);
 
       const times = await this.getDeliveryTimes(order.id);
+      if (times.length === 0) throw new Error("No delivery times are available for this order.");
 
       timesContainer.replaceChildren();
       popupBtn.setAttribute("hidden", "");
+      popupBtn.disabled = false;
+      this.shadowRoot.querySelector(".payment-message").textContent = "";
       this.#selectedTime = null;
 
       times.forEach((time) => {
@@ -352,20 +367,12 @@ class CheckoutCard extends HTMLElement {
       });
 
       popup?.removeAttribute("hidden");
-    } catch (err) {
-      console.error("Order failed:", err);
+      message.textContent = "";
+    } catch (error) {
+      message.textContent = error.message;
+    } finally {
+      confirmBtn.disabled = false;
     }
-
-    this.dispatchEvent(new CustomEvent("order-confirmed", {
-      detail: {
-        user: this.#user,
-        items: this.getOrderItems(),
-        total: this.total,
-        time: this.time
-      },
-      bubbles: true,
-      composed: true
-    }));
   }
 }
 

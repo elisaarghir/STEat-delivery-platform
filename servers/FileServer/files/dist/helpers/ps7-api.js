@@ -11,7 +11,7 @@ async function request(url, options) {
 }
 
 export const getDelivery = id => request(`${services.orders}/${encodeURIComponent(id)}`);
-export const getTracking = id => request(`${services.tracking}/${encodeURIComponent(id)}`);
+export const getTracking = id => request(`${services.tracking}/${encodeURIComponent(id)}`, { cache: 'no-store' });
 
 export async function getRoute(delivery) {
     const route = await request(services.itinerary, {
@@ -26,5 +26,5 @@ export async function getRoute(delivery) {
         JSON.parse(leg.geometryGeoJson).coordinates.map(([lng, lat]) => [lat, lng]));
     if (!points.length || !Number.isFinite(route.totalDistanceSeconds) || route.totalDistanceSeconds <= 0)
         throw new Error('Itinéraire PS7 indisponible.');
-    return { points, minutes: Math.ceil(route.totalDistanceSeconds / 60) };
+    return { points, minutes: route.totalDistanceSeconds / 60 };
 }
