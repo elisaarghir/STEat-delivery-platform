@@ -151,6 +151,7 @@ class OrderTracking extends HTMLElement {
             if (!order) throw new Error('Order not found.');
             this.orderData = order;
             this.renderTimeline(order);
+            completed = ['SUCCESS', 'FAILED'].includes(order.deliveryStatus);
             const delivery = await getDelivery(id);
             const tracking = delivery.followId ? await getTracking(delivery.followId) : null;
             if (!this.isConnected) return;
@@ -159,9 +160,8 @@ class OrderTracking extends HTMLElement {
                 if (this.courierMarker) this.courierMarker.setLatLng(point);
                 else this.courierMarker = this.addMarker(point, 'Courier', '#FFD60A');
             }
-            status.textContent = [this.routeError, tracking?.position ? '' : 'Waiting for the courier position.']
+            status.textContent = [this.routeError, completed || tracking?.position ? '' : 'Waiting for the courier position.']
                 .filter(Boolean).join(' ');
-            completed = ['SUCCESS', 'FAILED'].includes(order.deliveryStatus);
         } catch {
             this.courierMarker?.remove();
             this.courierMarker = null;
