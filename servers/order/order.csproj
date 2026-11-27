@@ -17,4 +17,8 @@
     <ProjectReference Include="..\shared\DeliveryService.Shared\DeliveryService.Shared.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Content Update="initial/deliveries.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

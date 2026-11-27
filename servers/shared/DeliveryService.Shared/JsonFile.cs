@@ -22,10 +22,19 @@ public sealed class JsonFile<T>
         path = Path.Combine(directory, name + ".json");
     }
 
-    public List<T> Load() => File.Exists(path)
-        ? JsonSerializer.Deserialize<List<T>>(File.ReadAllText(path), Options)
-            ?? throw new InvalidDataException($"Invalid JSON data: {path}")
-        : [];
+    public List<T> Load(string? initialFile = null)
+    {
+        if (File.Exists(path)) return Read(path);
+        if (initialFile == null) return [];
+
+        var initialValues = Read(Path.Combine(AppContext.BaseDirectory, initialFile));
+        Save(initialValues);
+        return initialValues;
+    }
+
+    private static List<T> Read(string path) =>
+        JsonSerializer.Deserialize<List<T>>(File.ReadAllText(path), Options)
+        ?? throw new InvalidDataException($"Invalid JSON data: {path}");
 
     public void Save(IEnumerable<T> values)
     {

@@ -13,7 +13,7 @@ public enum UpdateResult
 public static class OrderStore
 {
     private static readonly JsonFile<DeliveryOrder> File = new("deliveries");
-    private static readonly ConcurrentDictionary<Guid, DeliveryOrder> Orders = new(File.Load().ToDictionary(o => Guid.Parse(o.Id)));
+    private static readonly ConcurrentDictionary<Guid, DeliveryOrder> Orders = new(File.Load("initial/deliveries.json").ToDictionary(o => Guid.Parse(o.Id)));
     private static readonly ConcurrentDictionary<string, DateTime> TopicsToClean = new();
     private static readonly object UpdateLock = new();
 
