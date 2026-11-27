@@ -14,7 +14,6 @@ const adress = document.getElementById("adress");
 
 document.addEventListener("DOMContentLoaded", async () => {
   const data = await getUserData();
-  console.log(data);
   username.value = data.name;
   adress.textContent = data.location.city + ", " + data.location.road + ", " + data.location.number;
 });
