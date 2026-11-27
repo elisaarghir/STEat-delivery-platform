@@ -14,7 +14,7 @@ async function loadOrder() {
             message.textContent = id ? 'Order not found.' : 'Select an order from "My Orders".';
             return;
         }
-        document.querySelector('#delivery-id').textContent = `Order #${order.deliveryInfos.deliveryId}`;
+        document.querySelector('#delivery-id').textContent = `Order #${order.orderNumber}`;
         details.order = order;
         details.hidden = false;
         message.textContent = '';

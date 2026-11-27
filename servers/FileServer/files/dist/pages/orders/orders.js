@@ -14,6 +14,7 @@ async function loadOrders() {
             const item = document.createElement('li');
             const card = document.createElement('order-card');
             card.setAttribute('order-id', order.deliveryInfos.deliveryId);
+            card.setAttribute('order-number', String(order.orderNumber));
             card.setAttribute('restaurant', order.restaurant.name);
             card.setAttribute('status', statusLabels[order.deliveryStatus] ?? 'Unknown status');
             card.setAttribute('time', order.deliveryInfos.time.slice(0, 5));
