@@ -1,7 +1,7 @@
 export const statusLabels = {
-    PENDING: 'Commande envoyée', PREPARING: 'Préparation en cours',
-    IN_PROGRESS: 'Livraison en cours', SUCCESS: 'Commande livrée',
-    FAILED: 'Échec de la livraison'
+    PENDING: 'Order sent', PREPARING: 'Preparing',
+    IN_PROGRESS: 'Out for delivery', SUCCESS: 'Delivered',
+    FAILED: 'Delivery failed'
 };
 
 async function request(url) {
@@ -11,10 +11,10 @@ async function request(url) {
 }
 
 export async function getOrders() {
-    // Alice reste l'utilisateur de démonstration, sans authentification.
+    // Alice remains the demo user, without authentication.
     const users = await request('/api/user/get');
     const user = users.find(user => user.name === 'Alice');
-    if (!user) throw new Error('Utilisateur Alice introuvable.');
+    if (!user) throw new Error('User Alice not found.');
     const orders = await request(`/api/order/history/${encodeURIComponent(user.id)}`);
     return orders.map(order => ({ ...order, ps7Id: order.deliveryInfos.deliveryId }));
 }
