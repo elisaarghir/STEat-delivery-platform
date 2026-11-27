@@ -43,6 +43,17 @@ public class OrderPublisher : IDisposable
         Publish(OrderTopic(order.Id), new OrderEvent { Type = OrderEventType.Delivered, Order = order });
     }
 
+    public void PublishFailed(DeliveryOrder order)
+    {
+        Publish(OrderTopic(order.Id), new OrderEvent { Type = OrderEventType.Failed, Order = order });
+    }
+
+    public void PublishExpired(DeliveryOrder order)
+    {
+        Publish(OrderTopic(order.Id), new OrderEvent { Type = OrderEventType.Failed, Order = order });
+        Publish(JobsTopic, new OrderEvent { Type = OrderEventType.JobExpired, Order = order });
+    }
+
     public bool DeleteOrderTopic(string orderId)
     {
         return TryWithSession($"delete topic {OrderTopic(orderId)}",

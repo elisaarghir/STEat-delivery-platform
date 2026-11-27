@@ -41,6 +41,7 @@ public class Program
         builder.Services.AddSingleton<OrderPublisher>();
         builder.Services.AddTransient<OrderService>();
         builder.Services.AddHostedService<OrderCleanupService>();
+        builder.Services.AddHostedService<OrderExpiryService>();
 
         var app = builder.Build();
 

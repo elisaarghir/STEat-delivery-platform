@@ -35,12 +35,15 @@ public class OrderService : IOrderContract
         Route toRestaurant = await _itinerary.GetRouteAsync(new Position(lat, @long), job.RestaurantLocation!);
         Route toClient = await _itinerary.GetRouteAsync(job.RestaurantLocation!, job.UserLocation!);
 
+        DateTime pickupAt = ParseTime(job.DeliverBy!).AddSeconds(-toClient.TotalSeconds);
+
         var details = new JobDetails
         {
             Order = job,
             RouteToRestaurant = toRestaurant.Legs,
             RouteToClient = toClient.Legs,
             MinutesToRestaurant = (int)Math.Ceiling(toRestaurant.TotalSeconds / 60),
+            PickupAt = pickupAt.ToString("o"),
             OtherJobsAtRestaurant = OrderStore.GetAll(OrderStatus.Pending)
                 .Where(o => o.Id != job.Id && o.RestaurantAddress == job.RestaurantAddress)
                 .Select(o => o.Id)
@@ -60,7 +63,8 @@ public class OrderService : IOrderContract
             .OrderBy(o => DateTime.Parse(o!.DeliverBy!, null, System.Globalization.DateTimeStyles.RoundtripKind))
             .ToList();
 
-        DateTime time = DateTime.UtcNow.AddSeconds(toRestaurant.TotalSeconds);
+        DateTime arrivalAtRestaurant = DateTime.UtcNow.AddSeconds(toRestaurant.TotalSeconds);
+        DateTime time = arrivalAtRestaurant > pickupAt ? arrivalAtRestaurant : pickupAt;
         Address from = job.RestaurantLocation!;
         foreach (DeliveryOrder stop in stops!)
         {
@@ -107,7 +111,7 @@ public class OrderService : IOrderContract
             CreatedAt = now.ToString("o"),
             RestaurantLocation = request.RestaurantLocation,
             UserLocation = request.UserLocation,
-            DeliverBy = now.AddMinutes(request.EstimatedDeliveryMinutes).ToString("o")
+            DeliverBy = RequestedOrEstimated(request, now).ToString("o")
         };
 
         OrderStore.Save(id, order);
@@ -133,10 +137,10 @@ public class OrderService : IOrderContract
         }
 
         string normalized = status.Trim().ToUpperInvariant();
-        if (normalized is not (OrderStatus.Pending or OrderStatus.Accepted or OrderStatus.Delivered))
+        if (normalized is not (OrderStatus.Pending or OrderStatus.Accepted or OrderStatus.Delivered or OrderStatus.Failed))
         {
             throw Fail(HttpStatusCode.BadRequest,
-                $"status must be {OrderStatus.Pending}, {OrderStatus.Accepted} or {OrderStatus.Delivered}.");
+                $"status must be {OrderStatus.Pending}, {OrderStatus.Accepted}, {OrderStatus.Delivered} or {OrderStatus.Failed}.");
         }
 
         return OrderStore.GetAll(normalized);
@@ -201,6 +205,40 @@ public class OrderService : IOrderContract
         DeliveryOrder order = ChangeStatus(guid, OrderStatus.Accepted, OrderStatus.Delivered,
             o => o.DeliveredAt = DateTime.UtcNow.ToString("o"));
 
+        await FinishAsync(guid, order, OrderStatus.Delivered, o => o.DeliveredAt = null);
+        _publisher.PublishDelivered(order);
+        OrderStore.MarkTopicForCleanup(guid);
+        return order;
+    }
+
+    public async Task<DeliveryOrder> FailOrder(string id, FailOrderRequest request)
+    {
+        Guid guid = ParseId(id);
+        string reason = request?.Reason?.Trim().ToUpperInvariant() ?? "";
+        if (!FailureReason.All.Contains(reason))
+        {
+            throw Fail(HttpStatusCode.BadRequest, $"reason must be {string.Join(" or ", FailureReason.All)}.");
+        }
+
+        DeliveryOrder order = ChangeStatus(guid, OrderStatus.Accepted, OrderStatus.Failed, o =>
+        {
+            o.FailureReason = reason;
+            o.FailedAt = DateTime.UtcNow.ToString("o");
+        });
+
+        await FinishAsync(guid, order, OrderStatus.Failed, o =>
+        {
+            o.FailureReason = null;
+            o.FailedAt = null;
+        });
+        _logger.LogInformation("Order {Id} failed: {Reason}", order.Id, reason);
+        _publisher.PublishFailed(order);
+        OrderStore.MarkTopicForCleanup(guid);
+        return order;
+    }
+
+    private async Task FinishAsync(Guid guid, DeliveryOrder order, string finalStatus, Action<DeliveryOrder> undo)
+    {
         if (order.FollowId != null)
         {
             try
@@ -213,7 +251,7 @@ public class OrderService : IOrderContract
             }
             catch
             {
-                OrderStore.ChangeStatus(guid, OrderStatus.Delivered, OrderStatus.Accepted, o => o.DeliveredAt = null, out _);
+                OrderStore.ChangeStatus(guid, finalStatus, OrderStatus.Accepted, undo, out _);
                 throw;
             }
         }
@@ -222,10 +260,6 @@ public class OrderService : IOrderContract
         {
             await ReleaseCourierAsync(order.CourierId, order.Id);
         }
-
-        _publisher.PublishDelivered(order);
-        OrderStore.MarkTopicForCleanup(guid);
-        return order;
     }
 
     private async Task ReleaseCourierAsync(string courierId, string orderId)
@@ -258,6 +292,20 @@ public class OrderService : IOrderContract
         _logger.LogInformation("Order {Id}: {Old} -> {New}", order.Id, expectedStatus, newStatus);
         return order;
     }
+
+    private static DateTime RequestedOrEstimated(NewOrderRequest request, DateTime now)
+    {
+        if (!string.IsNullOrWhiteSpace(request.RequestedDeliveryTime)
+            && DateTimeOffset.TryParse(request.RequestedDeliveryTime, System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None, out var requested))
+        {
+            return requested.UtcDateTime;
+        }
+        return now.AddMinutes(request.EstimatedDeliveryMinutes);
+    }
+
+    private static DateTime ParseTime(string value) =>
+        DateTime.Parse(value, null, System.Globalization.DateTimeStyles.RoundtripKind).ToUniversalTime();
 
     private Guid ParseId(string id)
     {

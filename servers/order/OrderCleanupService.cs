@@ -27,7 +27,7 @@ public class OrderCleanupService : BackgroundService
 
         do
         {
-            foreach (string orderId in OrderStore.GetTopicsDeliveredBefore(DateTime.UtcNow - _retention))
+            foreach (string orderId in OrderStore.GetTopicsFinishedBefore(DateTime.UtcNow - _retention))
             {
                 bool topicDeleted = _publisher.DeleteOrderTopic(orderId);
                 if (topicDeleted) OrderStore.MarkTopicCleaned(orderId);

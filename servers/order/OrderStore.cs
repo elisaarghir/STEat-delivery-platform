@@ -25,7 +25,7 @@ public static class OrderStore
         foreach (var (id, order) in orders)
         {
             // Older files have no cleanup marker. The sample deliveries never created topics.
-            if (order.Status == OrderStatus.Delivered && order.TopicCleanupPending == null && !initial.ContainsKey(id))
+            if (FinishedAt(order) != null && order.TopicCleanupPending == null && !initial.ContainsKey(id))
             {
                 order.TopicCleanupPending = true;
                 changed = true;
@@ -103,18 +103,25 @@ public static class OrderStore
     public static void MarkTopicCleaned(string orderId) =>
         Update(Guid.Parse(orderId), order => order.TopicCleanupPending = false);
 
-    public static List<string> GetTopicsDeliveredBefore(DateTime cutoffUtc)
+    public static List<string> GetTopicsFinishedBefore(DateTime cutoffUtc)
     {
         lock (UpdateLock)
         {
             return Orders.Values
-                .Where(order => order.Status == OrderStatus.Delivered && order.TopicCleanupPending == true
-                    && DateTimeOffset.TryParse(order.DeliveredAt, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var deliveredAt)
-                    && deliveredAt.UtcDateTime < cutoffUtc)
+                .Where(order => order.TopicCleanupPending == true
+                    && DateTimeOffset.TryParse(FinishedAt(order), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var finishedAt)
+                    && finishedAt.UtcDateTime < cutoffUtc)
                 .Select(order => order.Id)
                 .ToList();
         }
     }
+
+    private static string? FinishedAt(DeliveryOrder order) => order.Status switch
+    {
+        OrderStatus.Delivered => order.DeliveredAt,
+        OrderStatus.Failed => order.FailedAt,
+        _ => null
+    };
 
     public static DeliveryOrder Update(Guid id, Action<DeliveryOrder> change)
     {
