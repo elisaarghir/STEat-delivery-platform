@@ -1,0 +1,210 @@
+body {
+    margin: 0;
+    background-color: #F5F5F0;
+    font-family: 'Space Grotesk', -apple-system, Arial, sans-serif;
+    color: black;
+}
+
+* { box-sizing: border-box; }
+
+.admin-nav {
+    background-color: white;
+    border-bottom: 5px solid black;
+}
+
+.admin-nav-inner {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 12px 20px;
+}
+
+.brand {
+    font-family: 'Epilogue', sans-serif;
+    font-weight: 900;
+    font-size: 1.4rem;
+    letter-spacing: -0.5px;
+    text-transform: uppercase;
+    background-color: blueviolet;
+    color: white;
+    border-radius: 6px;
+    padding: 10px 30px;
+    border: 2px solid black;
+    box-shadow: 3px 3px 0px black;
+}
+
+.role {
+    font-size: 1.2rem;
+    font-weight: 800;
+    padding: 12px 18px;
+    border-radius: 6px;
+    border: 2px solid black;
+    box-shadow: 2px 2px 0px black;
+    background-color: #FFD60A;
+}
+
+main {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 0 20px 40px;
+}
+
+.title {
+    font-family: 'Epilogue', sans-serif;
+    font-weight: 900;
+    font-size: 1.4rem;
+    letter-spacing: -0.5px;
+    text-transform: uppercase;
+    background-color: #FF3B30;
+    color: white;
+    border-radius: 6px;
+    padding: 10px 30px;
+    border: 2px solid black;
+    box-shadow: 3px 3px 0px black;
+    width: fit-content;
+    margin: 20px 0;
+    transform: rotate(1deg);
+}
+
+.card {
+    background: white;
+    border: 2px solid black;
+    border-radius: 6px;
+    box-shadow: 2px 2px 0 black;
+}
+
+.status {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 18px;
+    font-weight: 700;
+}
+
+.state {
+    padding: 4px 10px;
+    border: 2px solid black;
+    border-radius: 6px;
+    font: 700 12px 'Space Mono', Consolas, monospace;
+    text-transform: uppercase;
+}
+
+.state.ok { background: #B8F2C9; }
+.state.alert { background: #FF3B30; color: white; }
+.state.down { background: #FFD60A; }
+
+.stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    margin-top: 16px;
+}
+
+.stat { padding: 14px 18px; }
+
+.label {
+    display: block;
+    margin-bottom: 4px;
+    font: 700 11px 'Space Mono', Consolas, monospace;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #555;
+}
+
+.value {
+    font-size: 1.8rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.value.alert { color: #FF3B30; }
+
+.rule {
+    margin: 10px 2px 24px;
+    font-size: 0.9rem;
+    color: #555;
+}
+
+.alerts-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 18px;
+    border-bottom: 2px solid black;
+}
+
+h2 {
+    margin: 0;
+    font-family: 'Epilogue', 'Arial Black', sans-serif;
+    font-size: 1.05rem;
+    font-weight: 900;
+    text-transform: uppercase;
+}
+
+button {
+    padding: 6px 14px;
+    background: white;
+    border: 2px solid black;
+    border-radius: 6px;
+    box-shadow: 2px 2px 0 black;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+button:hover { background: #FFD60A; }
+button:active { transform: translate(2px, 2px); box-shadow: none; }
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+th {
+    padding: 10px 18px;
+    text-align: left;
+    font: 700 11px 'Space Mono', Consolas, monospace;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #555;
+    border-bottom: 1px solid #ddd;
+}
+
+td {
+    padding: 12px 18px;
+    border-bottom: 1px solid #ddd;
+    vertical-align: top;
+}
+
+#alerts tr:last-child td { border-bottom: 0; }
+#alerts tr.new td { animation: flash 1.5s ease-out; }
+
+@keyframes flash {
+    from { background: #FFF3B0; }
+    to { background: white; }
+}
+
+.alert-time, .alert-delivery {
+    font-family: 'Space Mono', Consolas, monospace;
+    white-space: nowrap;
+}
+
+.alert-time { color: #555; }
+
+.alert-type {
+    font-weight: 700;
+    color: #FF3B30;
+    white-space: nowrap;
+}
+
+.empty { color: #555; }
+
+@media (max-width: 640px) {
+    .stats { grid-template-columns: minmax(0, 1fr); }
+    thead { display: none; }
+    #alerts tr { display: block; padding: 10px 18px; border-bottom: 1px solid #ddd; }
+    #alerts tr:last-child { border-bottom: 0; }
+    #alerts td { display: block; padding: 2px 0; border: 0; }
+}
