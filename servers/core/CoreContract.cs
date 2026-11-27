@@ -12,6 +12,7 @@ public class DeliveryRequest
     [DataMember(Name = "restaurantAddress", IsRequired = true)] public Address RestaurantAddress { get; set; } = new();
     [DataMember(Name = "userAddress", IsRequired = true)] public Address UserAddress { get; set; } = new();
     [DataMember(Name = "preparationTimeMinutes", IsRequired = true)] public int PreparationTimeMinutes { get; set; }
+    [DataMember(Name = "requestedDeliveryTime", IsRequired = false)] public string? RequestedDeliveryTime { get; set; }
 }
 
 [ServiceContract]
@@ -19,7 +20,7 @@ public interface IDeliveryService
 {
     [OperationContract]
     [WebInvoke(Method = "POST",
-               UriTemplate = "askForDelivery",
+               UriTemplate = "delivery/request",
                RequestFormat = WebMessageFormat.Json,
                ResponseFormat = WebMessageFormat.Json,
                BodyStyle = WebMessageBodyStyle.Bare)]

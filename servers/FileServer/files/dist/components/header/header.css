@@ -40,7 +40,7 @@ nav {
     border: 2px solid black;
     transition: all 0.15s ease;
     box-shadow: 2px 2px 0px black;
-    background-color: white;
+    background-color: #ADD8E6;
 }
 
 .links>a:hover {

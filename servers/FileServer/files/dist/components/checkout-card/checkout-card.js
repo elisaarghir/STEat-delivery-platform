@@ -7,23 +7,11 @@ const checkoutContent = `
       <div class="section user-section">
         <span class="label">Customer & Delivery Details</span>
         <form class="user-form" id="user-form" onsubmit="return false;">
-          <div class="form-row">
-            <div class="form-group">
-              <label for="prenom" class="field-label">Prénom</label>
-              <input type="text" id="prenom" name="prenom" placeholder="Prénom" autocomplete="given-name" />
-            </div>
-            <div class="form-group">
-              <label for="nom" class="field-label">Nom</label>
-              <input type="text" id="nom" name="nom" placeholder="Nom" autocomplete="family-name" />
-            </div>
-          </div>
+
+
           <div class="form-group">
-            <label for="telephone" class="field-label">Numéro de téléphone</label>
-            <input type="tel" id="telephone" name="telephone" placeholder="Téléphone" autocomplete="tel" />
-          </div>
-          <div class="form-group">
-            <label for="adresse" class="field-label">Adresse de livraison</label>
-            <textarea id="adresse" name="adresse" rows="2" placeholder="Adresse complète" autocomplete="street-address"></textarea>
+            <label for="adress" class="field-label">Shipping address</label>
+            <textarea id="adress" name="adress" rows="2" placeholder="Complete address" autocomplete="street-address"></textarea>
           </div>
         </form>
       </div>
@@ -53,14 +41,19 @@ const checkoutContent = `
   </template>
 `;
 
+async function getUserData(userId) {
+  const response = await fetch(`/api/user/${userId}/get`);
+  if (!response.ok) {
+    throw new Error("Failed to fetch user data");
+  }
+  const data = await response.json();
+  return data;
+}
+
 class CheckoutCard extends HTMLElement {
   #items = new Map();
-  #defaultUser = {
-    prenom: "Jean",
-    nom: "Dupont",
-    telephone: "06 12 34 56 78",
-    adresse: "930 Route des Colles, Bâtiment Forum, 06410 Biot"
-  };
+  #restaurant = null;
+  #user = null;
 
   constructor() {
     super();
@@ -71,8 +64,9 @@ class CheckoutCard extends HTMLElement {
     shadow.appendChild(templateContent.cloneNode(true));
   }
 
-  connectedCallback() {
-    this.#loadUser();
+  async connectedCallback() {
+    await this.#loadUser();
+    this.#loadRestaurant();
     this.#loadItems();
     this.#renderDishes();
 
@@ -112,37 +106,22 @@ class CheckoutCard extends HTMLElement {
     return time;
   }
 
-  getUserData() {
-    return {
-      prenom: this.shadowRoot.querySelector("#prenom")?.value.trim() ?? "",
-      nom: this.shadowRoot.querySelector("#nom")?.value.trim() ?? "",
-      telephone: this.shadowRoot.querySelector("#telephone")?.value.trim() ?? "",
-      adresse: this.shadowRoot.querySelector("#adresse")?.value.trim() ?? ""
-    };
-  }
-
   getOrderItems() {
     return Array.from(this.#items.values());
   }
 
-  #loadUser() {
-    let savedUser = null;
-    try {
-      savedUser = JSON.parse(localStorage.getItem("profile") ?? "null");
-    } catch {
-      savedUser = null;
+  async #loadUser() {
+    const savedUser = await getUserData(localStorage.getItem("userId"));
+
+    if (savedUser) {
+      this.#user = savedUser;
+      const adressInput = this.shadowRoot.querySelector("#adress");
+      if (adressInput) adressInput.value = savedUser.location.city + ", " + savedUser.location.road + ", " + savedUser.location.number;
     }
+  }
 
-    const user = { ...this.#defaultUser, ...savedUser };
-    const prenomInput = this.shadowRoot.querySelector("#prenom");
-    const nomInput = this.shadowRoot.querySelector("#nom");
-    const telInput = this.shadowRoot.querySelector("#telephone");
-    const adresseInput = this.shadowRoot.querySelector("#adresse");
-
-    if (prenomInput) prenomInput.value = user.prenom;
-    if (nomInput) nomInput.value = user.nom;
-    if (telInput) telInput.value = user.telephone;
-    if (adresseInput) adresseInput.value = user.adresse;
+  #loadRestaurant() {
+    this.#restaurant = JSON.parse(localStorage.getItem("selectedRestaurant"));
   }
 
   #loadItems() {
@@ -181,17 +160,26 @@ class CheckoutCard extends HTMLElement {
     if (timeEl) timeEl.textContent = `${this.time} min`;
   }
 
+  async #createOrder(userId, restaurantId) {
+    const response = await fetch("/api/order/create", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ userId, restaurantId })
+    });
+
+    const body = await response.json().catch(() => null);
+
+    if (!response.ok) {
+      throw new Error(body?.message ?? `Request failed (${response.status})`);
+    }
+
+    return body;
+  }
+
   #handleConfirmOrder() {
     const messageEl = this.shadowRoot.querySelector(".message");
-    const user = this.getUserData();
-
-    if (!user.prenom || !user.nom || !user.telephone || !user.adresse) {
-      if (messageEl) {
-        messageEl.className = "message error";
-        messageEl.textContent = "Please fill in all customer and delivery details.";
-      }
-      return;
-    }
 
     if (this.#items.size === 0) {
       if (messageEl) {
@@ -202,13 +190,21 @@ class CheckoutCard extends HTMLElement {
     }
 
     if (messageEl) {
-      messageEl.className = "message success";
-      messageEl.textContent = `Order confirmed for ${user.prenom} ${user.nom}! Delivery to: ${user.adresse}.`;
+      console.log(this.#user.id, this.#restaurant.id);
+      this.#createOrder(this.#user.id, this.#restaurant.id)
+        .then(() => {
+          messageEl.className = "message success";
+          messageEl.textContent = `Order confirmed! Delivery to: ${this.#user.location.city + ", " + this.#user.location.road + ", " + this.#user.location.number}.`;
+        })
+        .catch(() => {
+          messageEl.className = "message error";
+          messageEl.textContent = "Failed to confirm order. Please try again.";
+        });
     }
 
     this.dispatchEvent(new CustomEvent("order-confirmed", {
       detail: {
-        user,
+        user: this.#user,
         items: this.getOrderItems(),
         total: this.total,
         time: this.time

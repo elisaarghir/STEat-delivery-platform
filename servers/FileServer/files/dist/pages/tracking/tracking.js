@@ -18,8 +18,8 @@ async function loadOrder() {
         details.order = order;
         details.hidden = false;
         message.textContent = '';
-    } catch {
-        message.textContent = 'Impossible de charger le suivi. Réessayez en rechargeant la page.';
+    } catch (error) {
+        message.textContent = error.message;
     }
 }
 

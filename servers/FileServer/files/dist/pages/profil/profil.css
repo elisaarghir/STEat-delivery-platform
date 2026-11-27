@@ -90,14 +90,6 @@ body {
     box-shadow: 1px 1px 0px black;
 }
 
-.profile-name {
-    margin: 0;
-    font-family: var(--font-display);
-    font-weight: 900;
-    font-size: 1.5rem;
-    letter-spacing: -0.5px;
-    text-transform: uppercase;
-}
 
 .profile-subtitle {
     margin: 0;
@@ -112,11 +104,6 @@ body {
     gap: 20px;
 }
 
-.form-row {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 16px;
-}
 
 .form-group {
     display: flex;
@@ -133,6 +120,7 @@ body {
     color: var(--grey);
 }
 
+.profile-header-info input,
 .profile-form input,
 .profile-form textarea {
     font-family: var(--font-body);
@@ -148,6 +136,7 @@ body {
     resize: vertical;
 }
 
+.profile-header-info input:focus,
 .profile-form input:focus,
 .profile-form textarea:focus {
     outline: none;

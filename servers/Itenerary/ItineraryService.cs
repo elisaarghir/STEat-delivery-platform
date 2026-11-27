@@ -1,56 +1,25 @@
 using CoreWCF;
 using DeliveryService.Shared;
-using Microsoft.Extensions.Caching.Memory;
-using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Net;
 using System.Net.Http.Json;
-using System.Text.Json.Nodes;
 
 namespace ItineraryServer
 {
     [ServiceBehavior(InstanceContextMode = InstanceContextMode.PerCall, IncludeExceptionDetailInFaults = true)] // TODO: remove IncludeExceptionDetailInFaults once debugged
     public class ItineraryService : IItineraryContract
     {
-        private const string OrsBaseUrl = "https://api.openrouteservice.org";
-
-        // One lock per JCDecaux contract (static: the service instance is created for every call).
-        private static readonly ConcurrentDictionary<string, SemaphoreSlim> StationLocks = new();
-
         private readonly HttpClient _httpClient;
         private readonly ILogger<ItineraryService> _logger;
         private readonly IConfiguration _config;
-        private readonly IMemoryCache _cache;
+        private readonly string _cacheBaseUrl;
 
-        private readonly string _orsApiKey;
-        private readonly string _jcDecauxApiKey;
-        private readonly string _jcDecauxBaseUrl;
-        private readonly TimeSpan _stationsTtl;
-        private readonly TimeSpan _geocodeTtl;
-
-        public ItineraryService(HttpClient httpClient, ILogger<ItineraryService> logger, IConfiguration config, IMemoryCache cache)
+        public ItineraryService(HttpClient httpClient, ILogger<ItineraryService> logger, IConfiguration config)
         {
             _httpClient = httpClient;
             _logger = logger;
             _config = config;
-            _cache = cache;
-
-            try
-            {
-                _orsApiKey = config["OpenRouteService:ApiKey"] ?? string.Empty;
-                _jcDecauxApiKey = config["JcDecaux:ApiKey"]
-                    ?? throw new InvalidOperationException("JcDecaux:ApiKey is missing in appsettings.json");
-                _jcDecauxBaseUrl = (config["JcDecaux:BaseUrl"] ?? "https://api.jcdecaux.com/vls/v1").TrimEnd('/');
-                _stationsTtl = TimeSpan.FromSeconds(config.GetValue("Cache:StationsTtlSeconds", 60));
-                _geocodeTtl = TimeSpan.FromHours(config.GetValue("Cache:GeocodeTtlHours", 24));
-            }
-            catch (Exception ex)
-            {
-                _logger.LogCritical(ex, "[Itinerary] Configuration error: {Message}", ex.Message);
-                throw;
-            }
-
-            if (string.IsNullOrWhiteSpace(_orsApiKey))
-                _logger.LogWarning("[Itinerary] OpenRouteService:ApiKey is empty in appsettings.json: geocoding and directions calls will most likely be rejected.");
+            _cacheBaseUrl = (config["CacheServer:BaseUrl"] ?? "http://localhost:8007").TrimEnd('/');
         }
 
         public async Task<ItineraryResponse> GetItinerary(ItineraryRequest request)
@@ -154,89 +123,40 @@ namespace ItineraryServer
             return ItineraryResponse.FromLegs([leg1, leg2, leg3], startStation, endStation);
         }
 
-        // ---------------------------------------------------------------- geocoding
+        // ---------------------------------------------------------------- geocoding (via cache server)
 
         private async Task<Position> GeocodeAsync(Address address)
         {
+            if (address.HasCoordinates())
+                return new Position(address.Latitude.GetValueOrDefault(), address.Longitude.GetValueOrDefault());
             string text = address.ToString();
-            string cacheKey = $"geocode:{text.ToLowerInvariant()}";
+            using var response = await _httpClient.GetAsync($"{_cacheBaseUrl}/geocode?text={Uri.EscapeDataString(text)}");
 
-            if (_geocodeTtl > TimeSpan.Zero && _cache.TryGetValue(cacheKey, out Position? cached) && cached is not null)
-            {
-                _logger.LogInformation("[Cache] HIT geocode '{Address}'", text);
-                return cached;
-            }
-
-            _logger.LogInformation("[ORS] Geocoding '{Address}'", text);
-            var stopwatch = Stopwatch.StartNew();
-
-            string url = $"{OrsBaseUrl}/geocode/search?api_key={Uri.EscapeDataString(_orsApiKey)}&text={Uri.EscapeDataString(text)}&size=1";
-            using var response = await _httpClient.GetAsync(url);
-            await EnsureSuccessAsync(response, "OpenRouteService geocoding");
-
-            var json = await response.Content.ReadFromJsonAsync<JsonObject>();
-            var feature = json?["features"]?.AsArray().FirstOrDefault();
-            var coords = feature?["geometry"]?["coordinates"]?.AsArray();
-
-            if (coords == null || coords.Count < 2)
-            {
-                _logger.LogWarning("[ORS] Geocoding returned no result for '{Address}'.", text);
+            if (response.StatusCode == HttpStatusCode.NotFound)
                 throw new ArgumentException($"Address could not be found: '{text}'");
-            }
 
-            double lng = coords[0]!.GetValue<double>();
-            double lat = coords[1]!.GetValue<double>();
-            var position = new Position(lat, lng);
+            await EnsureSuccessAsync(response, "Cache geocode");
+            var position = await response.Content.ReadFromJsonAsync<Position>()
+                ?? throw new InvalidOperationException($"Cache returned no position for '{text}'.");
 
-            _logger.LogInformation("[ORS] '{Address}' -> [{Lat}, {Lng}] in {Elapsed} ms", text, lat, lng, stopwatch.ElapsedMilliseconds);
-
-            if (_geocodeTtl > TimeSpan.Zero)
-                _cache.Set(cacheKey, position, _geocodeTtl);
-
+            _logger.LogInformation("[Itinerary] '{Address}' -> [{Lat}, {Lng}]", text, position.Latitude, position.Longitude);
             return position;
         }
 
-        // ---------------------------------------------------------------- stations (cached)
+        // ---------------------------------------------------------------- stations (via cache server)
 
         private async Task<List<Station>> GetStationsAsync(string city)
         {
             string contract = ResolveContract(city);
-            string cacheKey = $"stations:{contract.ToLowerInvariant()}";
+            using var response = await _httpClient.GetAsync($"{_cacheBaseUrl}/stations?contract={Uri.EscapeDataString(contract)}");
+            await EnsureSuccessAsync(response, $"Cache stations (contract '{contract}')",
+                "A 404 means the contract name is wrong: add the city to JcDecaux:Contracts in appsettings.json.");
 
-            if (_stationsTtl <= TimeSpan.Zero)
-            {
-                _logger.LogInformation("[Cache] Stations cache disabled (Cache:StationsTtlSeconds <= 0): querying JCDecaux.");
-                return await FetchStationsFromJcDecauxAsync(contract);
-            }
+            var stations = await response.Content.ReadFromJsonAsync<List<Station>>();
+            if (stations is null || stations.Count == 0)
+                throw new InvalidOperationException($"Cache returned no stations for contract '{contract}'.");
 
-            if (_cache.TryGetValue(cacheKey, out List<Station>? cached) && cached is not null)
-            {
-                _logger.LogInformation("[Cache] HIT stations '{Contract}' ({Count} stations)", contract, cached.Count);
-                return cached;
-            }
-
-            // Only one request refreshes a given contract; the others wait and then read the cache.
-            var gate = StationLocks.GetOrAdd(cacheKey, _ => new SemaphoreSlim(1, 1));
-            await gate.WaitAsync();
-            try
-            {
-                if (_cache.TryGetValue(cacheKey, out cached) && cached is not null)
-                {
-                    _logger.LogInformation("[Cache] HIT stations '{Contract}' (refreshed by a concurrent request)", contract);
-                    return cached;
-                }
-
-                _logger.LogInformation("[Cache] MISS stations '{Contract}': querying JCDecaux", contract);
-                var stations = await FetchStationsFromJcDecauxAsync(contract);
-
-                _cache.Set(cacheKey, stations, _stationsTtl);
-                _logger.LogInformation("[Cache] Stored {Count} stations for '{Contract}' for {Ttl} s", stations.Count, contract, _stationsTtl.TotalSeconds);
-                return stations;
-            }
-            finally
-            {
-                gate.Release();
-            }
+            return stations;
         }
 
         // City name -> JCDecaux contract name (same name by default, override in JcDecaux:Contracts).
@@ -247,67 +167,32 @@ namespace ItineraryServer
             return contract;
         }
 
-        private async Task<List<Station>> FetchStationsFromJcDecauxAsync(string contract)
-        {
-            var stopwatch = Stopwatch.StartNew();
-            string url = $"{_jcDecauxBaseUrl}/stations?contract={Uri.EscapeDataString(contract)}&apiKey={Uri.EscapeDataString(_jcDecauxApiKey)}";
-
-            using var response = await _httpClient.GetAsync(url);
-            await EnsureSuccessAsync(response, $"JCDecaux stations (contract '{contract}')",
-                "A 404 usually means the contract name is wrong: add the city to JcDecaux:Contracts in appsettings.json.");
-
-            // JCDecaux v1 JSON matches the Station contract (see its [JsonPropertyName] attributes).
-            var stations = await response.Content.ReadFromJsonAsync<List<Station>>();
-            if (stations is null || stations.Count == 0)
-                throw new InvalidOperationException($"JCDecaux returned no stations for contract '{contract}'.");
-
-            _logger.LogInformation("[JCDecaux] {Count} stations fetched for '{Contract}' in {Elapsed} ms", stations.Count, contract, stopwatch.ElapsedMilliseconds);
-            return stations;
-        }
-
-        // ---------------------------------------------------------------- directions
+        // ---------------------------------------------------------------- directions (via cache server)
 
         private async Task<RouteLeg> CallOrsDirectionsAsync(Position start, Position end, string profile)
         {
-            string type = profile == "foot-walking" ? "WALK" : "BIKE";
-            _logger.LogInformation("[ORS] Directions {Type} ({Profile}): [{StartLat}, {StartLng}] -> [{EndLat}, {EndLng}]",
-                type, profile, start.Latitude, start.Longitude, end.Latitude, end.Longitude);
-            var stopwatch = Stopwatch.StartNew();
-
-            var requestBody = new
+            var request = new DirectionsRequest
             {
-                coordinates = new[]
-                {
-                    new[] { start.Longitude, start.Latitude },
-                    new[] { end.Longitude, end.Latitude },
-                }
+                Profile = profile,
+                Start = new GeoPoint(start.Latitude, start.Longitude),
+                End = new GeoPoint(end.Latitude, end.Longitude)
             };
 
-            using var request = new HttpRequestMessage(HttpMethod.Post, $"{OrsBaseUrl}/v2/directions/{profile}/geojson");
-            if (!string.IsNullOrWhiteSpace(_orsApiKey))
-                request.Headers.TryAddWithoutValidation("Authorization", _orsApiKey);
-            request.Content = JsonContent.Create(requestBody);
+            using var response = await _httpClient.PostAsJsonAsync($"{_cacheBaseUrl}/directions", request);
+            await EnsureSuccessAsync(response, $"Cache directions ({profile})");
 
-            using var response = await _httpClient.SendAsync(request);
-            await EnsureSuccessAsync(response, $"OpenRouteService directions ({profile})");
-
-            var json = await response.Content.ReadFromJsonAsync<JsonObject>();
-            var feature = json?["features"]?.AsArray().FirstOrDefault();
-            var summary = feature?["properties"]?["summary"];
-
-            if (summary is null)
-                throw new InvalidOperationException($"OpenRouteService returned no route summary for profile '{profile}' (no route found between the two points?).");
+            var reply = await response.Content.ReadFromJsonAsync<DirectionsReply>()
+                ?? throw new InvalidOperationException($"Cache returned no route for profile '{profile}'.");
 
             var leg = new RouteLeg
             {
-                Type = type,
-                DistanceMeter = summary["distance"]?.GetValue<double>() ?? 0,
-                DistanceSec = summary["duration"]?.GetValue<double>() ?? 0,
-                GeometryGeoJson = feature?["geometry"]?.ToJsonString()
+                Type = profile == "foot-walking" ? "WALK" : "BIKE",
+                DistanceMeter = reply.DistanceMeters,
+                DistanceSec = reply.DurationSeconds,
+                GeometryGeoJson = reply.GeometryGeoJson
             };
 
-            _logger.LogInformation("[ORS] {Type}: {Distance:F0} m, {Duration:F0} s in {Elapsed} ms",
-                type, leg.DistanceMeter, leg.DistanceSec, stopwatch.ElapsedMilliseconds);
+            _logger.LogInformation("[Itinerary] {Type}: {Distance:F0} m, {Duration:F0} s", leg.Type, leg.DistanceMeter, leg.DistanceSec);
             return leg;
         }
 
