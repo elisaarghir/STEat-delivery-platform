@@ -37,6 +37,12 @@ const checkoutContent = `
 
       <p class="message" role="status" aria-live="polite"></p>
       <button class="confirm-btn">Confirm Order</button>
+
+      <div class="popup-overlay" id="order-popup" hidden>
+        <div class="popup-content">
+          <button class="popup-btn">Comfirm the payment</button>
+        </div>
+      </div>
     </div>
   </template>
 `;
@@ -84,6 +90,19 @@ class CheckoutCard extends HTMLElement {
 
     const confirmBtn = this.shadowRoot.querySelector(".confirm-btn");
     confirmBtn?.addEventListener("click", () => this.#handleConfirmOrder());
+
+    const popup = this.shadowRoot.querySelector("#order-popup");
+    const popupBtn = this.shadowRoot.querySelector(".popup-btn");
+    popupBtn?.addEventListener("click", () => {
+      popup?.setAttribute("hidden", "");
+      window.location.href = "/pages/orders/index.html";
+    });
+    popup?.addEventListener("click", (e) => {
+      if (e.target === popup) {
+        popup.setAttribute("hidden", "");
+      }
+
+    });
   }
 
   get total() {
@@ -180,6 +199,7 @@ class CheckoutCard extends HTMLElement {
 
   #handleConfirmOrder() {
     const messageEl = this.shadowRoot.querySelector(".message");
+    const popup = this.shadowRoot.querySelector("#order-popup");
 
     if (this.#items.size === 0) {
       if (messageEl) {
@@ -190,11 +210,11 @@ class CheckoutCard extends HTMLElement {
     }
 
     if (messageEl) {
-      console.log(this.#user.id, this.#restaurant.id);
       this.#createOrder(this.#user.id, this.#restaurant.id)
         .then(() => {
           messageEl.className = "message success";
           messageEl.textContent = `Order confirmed! Delivery to: ${this.#user.location.city + ", " + this.#user.location.road + ", " + this.#user.location.number}.`;
+          popup?.removeAttribute("hidden");
         })
         .catch(() => {
           messageEl.className = "message error";
