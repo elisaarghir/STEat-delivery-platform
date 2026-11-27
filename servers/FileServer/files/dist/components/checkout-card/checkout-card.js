@@ -40,7 +40,9 @@ const checkoutContent = `
 
       <div class="popup-overlay" id="order-popup" hidden>
         <div class="popup-content">
-          <button class="popup-btn">Comfirm the payment</button>
+          <span class="popup-label">Choose delivery time</span>
+          <div class="delivery-times"></div>
+          <button class="popup-btn" hidden>Confirm the payment</button>
         </div>
       </div>
     </div>
@@ -60,6 +62,8 @@ class CheckoutCard extends HTMLElement {
   #items = new Map();
   #restaurant = null;
   #user = null;
+  #selectedTime = null;
+  #orderId = null;
 
   constructor() {
     super();
@@ -94,8 +98,28 @@ class CheckoutCard extends HTMLElement {
     const popup = this.shadowRoot.querySelector("#order-popup");
     const popupBtn = this.shadowRoot.querySelector(".popup-btn");
     popupBtn?.addEventListener("click", () => {
-      popup?.setAttribute("hidden", "");
-      window.location.href = "/pages/orders/index.html";
+      if (this.#orderId) {
+        this.postDeliveryTime(this.#orderId, this.#selectedTime)
+          .then(() => {
+            this.postValidation(this.#orderId)
+              .then(() => {
+                this.postPayment(this.#orderId)
+                  .then(() => {
+                    popup?.setAttribute("hidden", "");
+                    window.location.href = "/pages/orders/index.html";
+                  })
+                  .catch((e) => {
+                    console.error("Failed to post payment:", e);
+                  });
+              })
+              .catch((e) => {
+                console.error("Failed to post validation:", e);
+              });
+          })
+          .catch((e) => {
+            console.error("Failed to post delivery time:", e);
+          });
+      }
     });
     popup?.addEventListener("click", (e) => {
       if (e.target === popup) {
@@ -213,23 +237,124 @@ class CheckoutCard extends HTMLElement {
     return body;
   }
 
-  #handleConfirmOrder() {
-    const popup = this.shadowRoot.querySelector("#order-popup");
-    if (this.#items.size === 0) {
-      return;
-    }
+  async postPayment(orderId) {
+    const response = await fetch(`/api/payment/${orderId}/pay`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      }
+    });
 
-    this.#createOrder(this.#user.id, this.#restaurant.id)
-      .then((order) => {
-        localStorage.setItem("orderId", order.id);
-        popup?.removeAttribute("hidden");
-        localStorage.removeItem("cart");
-        for (const { dish, quantity } of this.#items.values()) {
-          this.#addDish(order.id, dish.name, quantity);
-          console.log(dish, quantity);
-        }
-      })
-      .catch(() => { });
+    const body = await response.json().catch(() => null);
+    if (!response.ok) {
+      throw new Error(body?.message ?? `Request failed (${response.status})`);
+    }
+    return body;
+  }
+
+  async postValidation(orderId) {
+    const response = await fetch(`/api/order/${orderId}/validate`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      }
+    });
+
+    const body = await response.json().catch(() => null);
+    if (!response.ok) {
+      throw new Error(body?.message ?? `Request failed (${response.status})`);
+    }
+    return body;
+  }
+
+  async postDeliveryTime(orderId, time) {
+    const response = await fetch(`/api/delivery/${orderId}/time`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ time })
+    });
+
+    const body = await response.json().catch(() => null);
+    if (!response.ok) {
+      throw new Error(body?.message ?? `Request failed (${response.status})`);
+    }
+    return body;
+  }
+
+  async postLocation(orderId, location) {
+    const response = await fetch(`/api/delivery/${orderId}/location`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify(location)
+    });
+
+    const body = await response.json().catch(() => null);
+    if (!response.ok) {
+      throw new Error(body?.message ?? `Request failed (${response.status})`);
+    }
+    return body;
+  }
+
+  async getDeliveryTimes(orderId) {
+    const response = await fetch(`/api/delivery/${orderId}/times`, {
+      method: "GET",
+      headers: {
+        "Content-Type": "application/json"
+      }
+    });
+
+    const body = await response.json().catch(() => null);
+    if (!response.ok) {
+      throw new Error(body?.message ?? `Request failed (${response.status})`);
+    }
+    return body;
+  }
+
+  async #handleConfirmOrder() {
+    const popup = this.shadowRoot.querySelector("#order-popup");
+    const popupBtn = this.shadowRoot.querySelector(".popup-btn");
+    const timesContainer = this.shadowRoot.querySelector(".delivery-times");
+
+    if (this.#items.size === 0) return;
+
+    try {
+      const order = await this.#createOrder(this.#user.id, this.#restaurant.id);
+      this.#orderId = order.id;
+      localStorage.setItem("orderId", order.id);
+
+      for (const { dish, quantity } of this.#items.values()) {
+        await this.#addDish(order.id, dish.name, quantity);
+      }
+
+      await this.postLocation(order.id, this.#user.location);
+
+      const times = await this.getDeliveryTimes(order.id);
+
+      timesContainer.replaceChildren();
+      popupBtn.setAttribute("hidden", "");
+      this.#selectedTime = null;
+
+      times.forEach((time) => {
+        const btn = document.createElement("button");
+        btn.className = "time-btn";
+        btn.textContent = time.slice(0, 5);
+        btn.addEventListener("click", () => {
+          timesContainer.querySelectorAll(".time-btn").forEach((b) => b.classList.remove("selected"));
+          btn.classList.add("selected");
+          this.#selectedTime = time;
+          popupBtn.removeAttribute("hidden");
+        });
+        timesContainer.appendChild(btn);
+      });
+
+      popup?.removeAttribute("hidden");
+    } catch (err) {
+      console.error("Order failed:", err);
+    }
 
     this.dispatchEvent(new CustomEvent("order-confirmed", {
       detail: {
