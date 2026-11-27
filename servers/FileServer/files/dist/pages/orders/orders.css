@@ -1,0 +1,44 @@
+body {
+    margin: 0;
+    background-color: #F5F5F0;
+    font-family: Arial, Helvetica, sans-serif;
+}
+
+main > section,
+#orders-message {
+    margin: 20px;
+}
+
+main > section > h2 {
+    font-family: 'Epilogue', 'Arial Black', sans-serif;
+    font-size: 1.25rem;
+    font-weight: 900;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+#current-orders,
+#past-orders {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+    padding: 0;
+    list-style: none;
+}
+
+.title {
+    font-family: 'Epilogue', sans-serif;
+    font-weight: 900;
+    font-size: 1.4rem;
+    letter-spacing: -0.5px;
+    text-transform: uppercase;
+    background-color: #FF3B30;
+    color: white;
+    border-radius: 6px;
+    padding: 10px 30px;
+    border: 2px solid black;
+    box-shadow: 3px 3px 0px black;
+    width: fit-content;
+    margin: 20px;
+    transform: rotate(1deg);
+}

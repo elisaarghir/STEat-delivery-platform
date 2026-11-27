@@ -21,38 +21,53 @@ public enum AssignmentResult
 
 public static class CourierStore
 {
-    private static readonly ConcurrentDictionary<Guid, Courier> Couriers = new();
+    private static readonly JsonFile<Courier> File = new("couriers");
+    private static readonly ConcurrentDictionary<Guid, Courier> Couriers = new(File.Load().ToDictionary(c => Guid.Parse(c.Id)));
     private static readonly object WriteLock = new();
 
     public static void Add(Guid id, Courier courier)
     {
-        Couriers[id] = courier;
+        lock (WriteLock)
+        {
+            Couriers[id] = courier.Copy();
+            File.Save(Couriers.Values);
+        }
     }
 
     public static Courier? GetById(Guid id)
     {
-        return Couriers.TryGetValue(id, out Courier? courier) ? courier : null;
+        lock (WriteLock)
+        {
+            return Couriers.GetValueOrDefault(id)?.Copy();
+        }
     }
 
     public static List<Courier> GetAll(bool? available)
     {
-        return Couriers.Values
-            .Where(c => available == null || c.Available == available)
-            .OrderBy(c => c.CreatedAt)
-            .ToList();
+        lock (WriteLock)
+        {
+            return Couriers.Values
+                .Where(c => available == null || c.Available == available)
+                .OrderBy(c => c.CreatedAt)
+                .Select(c => c.Copy())
+                .ToList();
+        }
     }
 
     public static Courier? Update(Guid id, Action<Courier> change)
     {
         lock (WriteLock)
         {
-            if (!Couriers.TryGetValue(id, out Courier? courier))
+            Courier? courier = Couriers.GetValueOrDefault(id)?.Copy();
+            if (courier == null)
             {
                 return null;
             }
 
             change(courier);
             courier.UpdatedAt = DateTime.UtcNow.ToString("o");
+            Couriers[id] = courier.Copy();
+            File.Save(Couriers.Values);
             return courier;
         }
     }
@@ -61,7 +76,8 @@ public static class CourierStore
     {
         lock (WriteLock)
         {
-            if (!Couriers.TryGetValue(id, out courier))
+            courier = Couriers.GetValueOrDefault(id)?.Copy();
+            if (courier == null)
             {
                 return AssignmentResult.NotFound;
             }
@@ -78,6 +94,8 @@ public static class CourierStore
 
             courier.CurrentOrderIds.Add(orderId);
             courier.UpdatedAt = DateTime.UtcNow.ToString("o");
+            Couriers[id] = courier.Copy();
+            File.Save(Couriers.Values);
             return AssignmentResult.Done;
         }
     }
@@ -86,7 +104,8 @@ public static class CourierStore
     {
         lock (WriteLock)
         {
-            if (!Couriers.TryGetValue(id, out courier))
+            courier = Couriers.GetValueOrDefault(id)?.Copy();
+            if (courier == null)
             {
                 return AssignmentResult.NotFound;
             }
@@ -97,6 +116,8 @@ public static class CourierStore
             }
 
             courier.UpdatedAt = DateTime.UtcNow.ToString("o");
+            Couriers[id] = courier.Copy();
+            File.Save(Couriers.Values);
             return AssignmentResult.Done;
         }
     }
@@ -116,6 +137,7 @@ public static class CourierStore
             }
 
             Couriers.TryRemove(id, out _);
+            File.Save(Couriers.Values);
             return DeleteResult.Deleted;
         }
     }

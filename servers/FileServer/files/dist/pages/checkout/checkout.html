@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="/components/header/header.js"></script>
+    <script src="/components/dish-card/dish-card.js" defer></script>
+    <script src="/components/cart-card/cart-card.js" defer></script>
+    <script src="/components/checkout-card/checkout-card.js" defer></script>
+    <script src="/pages/checkout/checkout.js" defer></script>
+    <link rel="stylesheet" href="/pages/checkout/checkout.css">
+
+</head>
+
+<body>
+    <site-header></site-header>
+    <h1 class="title" id="name">Checkout</h1>
+    <div class="cart-card">
+        <div id="list" class="dish-list"></div>
+        <checkout-card></checkout-card>
+    </div>
+</body>
+
+</html>

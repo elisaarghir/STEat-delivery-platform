@@ -127,6 +127,8 @@ namespace ItineraryServer
 
         private async Task<Position> GeocodeAsync(Address address)
         {
+            if (address.HasCoordinates())
+                return new Position(address.Latitude.GetValueOrDefault(), address.Longitude.GetValueOrDefault());
             string text = address.ToString();
             using var response = await _httpClient.GetAsync($"{_cacheBaseUrl}/geocode?text={Uri.EscapeDataString(text)}");
 

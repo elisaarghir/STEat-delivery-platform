@@ -1,0 +1,235 @@
+:host {
+    --yellow: #FFD60A;
+    --yellow-b: #fff9dd;
+    --red: #FF3B30;
+    --pink: #FF69B4;
+    --light-blue: #ADD8E6;
+    --grey: #555;
+    --white: #ffffff;
+    --ink: #000000;
+
+    --font-body: 'Space Grotesk', -apple-system, sans-serif;
+    --font-mono: "Space Mono", ui-monospace, "Courier New", monospace;
+    --font-display: 'Epilogue', sans-serif;
+
+    display: block;
+    font-family: var(--font-body);
+
+    .cart {
+        flex-grow: 1;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 20px;
+        background: var(--yellow-b);
+        border: 4px solid black;
+        border-radius: 6px;
+        padding: 20px;
+        box-shadow: 3px 3px 0px black;
+    }
+
+    h2 {
+        margin: 0;
+        font-family: var(--font-display);
+        font-weight: 900;
+        font-size: 1.4rem;
+        letter-spacing: -0.5px;
+        text-transform: uppercase;
+        background-color: var(--yellow);
+        color: black;
+        border-radius: 6px;
+        padding: 10px 30px;
+        border: 2px solid black;
+        box-shadow: 3px 3px 0px black;
+        width: fit-content;
+        transform: rotate(-1deg);
+    }
+
+    ul,
+    .items {
+        list-style: none;
+        padding: 6px;
+        margin: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .items:empty::after {
+        content: "Cart is empty";
+        display: block;
+        font: 700 12px var(--font-mono);
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--grey);
+        padding: 4px 0;
+    }
+
+    .items li {
+        position: relative;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        background: var(--white);
+        color: var(--ink);
+        font: 900 14px var(--font-body);
+        text-transform: uppercase;
+        padding: 8px 12px 8px 16px;
+        border: 2px solid black;
+        box-shadow: 2px 2px 0px black;
+        gap: 10px;
+    }
+
+    .remove-btn {
+        position: absolute;
+        top: -8px;
+        left: -8px;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 20px;
+        height: 20px;
+        font-family: var(--font-display);
+        font-weight: 900;
+        font-size: 11px;
+        background: var(--white);
+        color: var(--red);
+        border: 2px solid black;
+        border-radius: 4px;
+        box-shadow: 2px 2px 0px black;
+        transition: transform 0.1s, box-shadow 0.1s, background-color 0.1s;
+        padding: 0;
+        user-select: none;
+        z-index: 2;
+    }
+
+    .remove-btn:hover {
+        transform: translate(1px, 1px);
+        box-shadow: 1px 1px 0px black;
+        background-color: var(--red);
+        color: white;
+    }
+
+    .remove-btn:active {
+        transform: translate(2px, 2px);
+        box-shadow: 0px 0px 0px black;
+    }
+
+    .item-actions {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+    }
+
+    .item-actions button {
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 26px;
+        height: 26px;
+        font-family: var(--font-display);
+        font-weight: 900;
+        font-size: 14px;
+        border: 2px solid black;
+        border-radius: 4px;
+        box-shadow: 2px 2px 0px black;
+        transition: transform 0.1s, box-shadow 0.1s, background-color 0.1s;
+        padding: 0;
+        user-select: none;
+    }
+
+    .decrease-btn,
+    .increase-btn {
+        background: var(--light-blue);
+        color: black;
+    }
+
+    .decrease-btn:hover,
+    .increase-btn:hover {
+        transform: translate(1px, 1px);
+        box-shadow: 1px 1px 0px black;
+        background-color: var(--yellow);
+    }
+
+    .decrease-btn:active,
+    .increase-btn:active {
+        transform: translate(2px, 2px);
+        box-shadow: 0px 0px 0px black;
+    }
+
+    p {
+        margin: 0;
+    }
+
+    .message:not(:empty) {
+        background: #fff0f0;
+        color: var(--red);
+        border: 2px solid black;
+        box-shadow: 2px 2px 0px black;
+        padding: 8px 12px;
+        font-weight: 700;
+    }
+
+    .total,
+    .time {
+        display: inline-flex;
+        align-items: center;
+        background: var(--white);
+        color: var(--ink);
+        font: 900 14px var(--font-body);
+        text-transform: uppercase;
+        padding: 6px 12px;
+        border: 2px solid black;
+        box-shadow: 2px 2px 0px black;
+        width: fit-content;
+    }
+
+    .total::before {
+        content: "TOTAL: ";
+        font: 700 9px var(--font-mono);
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        margin-right: 6px;
+        color: var(--grey);
+    }
+
+    .time::before {
+        content: "EST. TIME: ";
+        font: 700 9px var(--font-mono);
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        margin-right: 6px;
+        color: var(--grey);
+    }
+
+    .checkout {
+        box-sizing: border-box;
+        cursor: pointer;
+        width: 100%;
+        background: var(--light-blue);
+        color: black;
+        font-family: var(--font-display);
+        font-weight: 900;
+        font-size: 1.4rem;
+        letter-spacing: -0.5px;
+        text-transform: uppercase;
+        padding: 14px 24px;
+        border: 3px solid black;
+        border-radius: 12px;
+        box-shadow: 3px 3px 0px black;
+        transition: transform 0.1s, box-shadow 0.1s;
+    }
+
+    .checkout:hover {
+        transform: translate(2px, 2px);
+        box-shadow: 1px 1px 0px black;
+        background-color: var(--yellow);
+    }
+
+    .checkout:active {
+        transform: translate(3px, 3px);
+        box-shadow: 0px 0px 0px black;
+    }
+}

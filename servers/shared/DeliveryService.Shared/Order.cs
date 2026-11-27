@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.Serialization;
 using System.Text;
+using System.Text.Json.Serialization;
 using System.Threading.Tasks;
 
 namespace DeliveryService.Shared
@@ -48,6 +49,17 @@ namespace DeliveryService.Shared
         [DataMember(Name = "deliverBy")] public string? DeliverBy { get; set; }
         [DataMember(Name = "failureReason")] public string? FailureReason { get; set; }
         [DataMember(Name = "failedAt")] public string? FailedAt { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public bool? TopicCleanupPending { get; set; }
+
+        public DeliveryOrder Copy()
+        {
+            var copy = (DeliveryOrder)MemberwiseClone();
+            copy.RestaurantLocation = RestaurantLocation?.Copy();
+            copy.UserLocation = UserLocation?.Copy();
+            return copy;
+        }
     }
 
     [DataContract]

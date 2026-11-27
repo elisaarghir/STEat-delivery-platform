@@ -43,7 +43,8 @@ public class OrderExpiryService : BackgroundService
                 continue;
             }
 
-            UpdateResult result = OrderStore.ChangeStatus(Guid.Parse(job.Id), OrderStatus.Pending, OrderStatus.Failed, o =>
+            Guid id = Guid.Parse(job.Id);
+            UpdateResult result = OrderStore.ChangeStatus(id, OrderStatus.Pending, OrderStatus.Failed, o =>
             {
                 o.FailureReason = FailureReason.NoCourier;
                 o.FailedAt = nowUtc.ToString("o");
@@ -56,7 +57,7 @@ public class OrderExpiryService : BackgroundService
 
             _logger.LogWarning("Order {Id} expired: no courier took it before {DeliverBy} + {Margin} min", expired.Id, expired.DeliverBy, _margin.TotalMinutes);
             _publisher.PublishExpired(expired);
-            OrderStore.MarkTopicForCleanup(expired.Id);
+            OrderStore.MarkTopicForCleanup(id);
         }
     }
 }

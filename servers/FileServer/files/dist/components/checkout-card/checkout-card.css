@@ -1,0 +1,272 @@
+:host {
+    --yellow: #FFD60A;
+    --yellow-b: #fff9dd;
+    --red: #FF3B30;
+    --pink: #FF69B4;
+    --light-blue: #ADD8E6;
+    --grey: #555;
+    --white: #ffffff;
+    --ink: #000000;
+
+    --font-body: 'Space Grotesk', -apple-system, sans-serif;
+    --font-mono: "Space Mono", ui-monospace, "Courier New", monospace;
+    --font-display: 'Epilogue', sans-serif;
+
+    display: block;
+    box-sizing: border-box;
+    font-family: var(--font-body);
+}
+
+.checkout-card {
+    box-sizing: border-box;
+    width: 100%;
+    margin: 0;
+    flex-grow: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 20px;
+    background: var(--yellow-b);
+    border: 4px solid black;
+    border-radius: 6px;
+    padding: 20px;
+    box-shadow: 3px 3px 0px black;
+}
+
+h2 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-weight: 900;
+    font-size: 1.4rem;
+    letter-spacing: -0.5px;
+    text-transform: uppercase;
+    background-color: var(--yellow);
+    color: black;
+    border-radius: 6px;
+    padding: 10px 30px;
+    border: 2px solid black;
+    box-shadow: 3px 3px 0px black;
+    width: fit-content;
+    transform: rotate(-1deg);
+}
+
+.section {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.label {
+    display: block;
+    font: 700 9px var(--font-mono);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--grey);
+}
+
+.user-form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+
+.form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.field-label {
+    display: inline-flex;
+    align-items: center;
+    width: fit-content;
+    background: var(--light-blue);
+    color: black;
+    font: 700 10px var(--font-mono);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    padding: 2px 8px;
+    border: 2px solid black;
+    border-radius: 4px;
+    box-shadow: 1px 1px 0px black;
+    margin-bottom: 2px;
+}
+
+input,
+textarea {
+    box-sizing: border-box;
+    width: 100%;
+    font-family: var(--font-body);
+    font-size: 14px;
+    font-weight: 900;
+    text-transform: uppercase;
+    padding: 8px 12px 8px 16px;
+    border: 2px solid black;
+    border-radius: 0;
+    background: var(--white);
+    color: var(--ink);
+    box-shadow: 2px 2px 0px black;
+    transition: all 0.15s ease;
+    resize: vertical;
+}
+
+input:focus,
+textarea:focus {
+    outline: none;
+    background-color: #FFFDE7;
+    border-color: black;
+    box-shadow: 3px 3px 0px black;
+}
+
+ul,
+.items {
+    list-style: none;
+    padding: 6px;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.items:empty::after {
+    content: "No dishes in order";
+    display: block;
+    font: 700 12px var(--font-mono);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--grey);
+    padding: 4px 0;
+}
+
+.item-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: var(--white);
+    color: var(--ink);
+    font: 900 14px var(--font-body);
+    text-transform: uppercase;
+    padding: 8px 12px 8px 16px;
+    border: 2px solid black;
+    box-shadow: 2px 2px 0px black;
+    gap: 10px;
+}
+
+.item-main {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.item-name {
+    font-weight: 800;
+}
+
+.item-qty {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--light-blue);
+    color: black;
+    font-family: var(--font-mono);
+    font-weight: 700;
+    font-size: 11px;
+    padding: 2px 6px;
+    border: 2px solid black;
+    border-radius: 4px;
+    box-shadow: 1px 1px 0px black;
+}
+
+.item-price {
+    font-family: var(--font-mono);
+    font-weight: 700;
+    font-size: 13px;
+    white-space: nowrap;
+}
+
+.summary-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+}
+
+.total,
+.time {
+    display: inline-flex;
+    align-items: center;
+    background: var(--white);
+    color: var(--ink);
+    font: 900 14px var(--font-body);
+    text-transform: uppercase;
+    padding: 6px 12px;
+    border: 2px solid black;
+    box-shadow: 2px 2px 0px black;
+    width: fit-content;
+    margin: 0;
+}
+
+.total::before {
+    content: "TOTAL: ";
+    font: 700 9px var(--font-mono);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin-right: 6px;
+    color: var(--grey);
+}
+
+.time::before {
+    content: "EST. TIME: ";
+    font: 700 9px var(--font-mono);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin-right: 6px;
+    color: var(--grey);
+}
+
+.message:not(:empty) {
+    background: #fff0f0;
+    color: var(--red);
+    border: 2px solid black;
+    box-shadow: 2px 2px 0px black;
+    padding: 8px 12px;
+    font-weight: 700;
+    margin: 0;
+}
+
+.message.success {
+    background: #e6f9ed;
+    color: #155724;
+    border: 2px solid #1e7e34;
+}
+
+.confirm-btn {
+    box-sizing: border-box;
+    cursor: pointer;
+    width: 100%;
+    background: var(--light-blue);
+    color: black;
+    font-family: var(--font-display);
+    font-weight: 900;
+    font-size: 1.4rem;
+    letter-spacing: -0.5px;
+    text-transform: uppercase;
+    padding: 14px 24px;
+    border: 3px solid black;
+    border-radius: 12px;
+    box-shadow: 3px 3px 0px black;
+    transition: transform 0.1s, box-shadow 0.1s;
+}
+
+.confirm-btn:hover {
+    transform: translate(2px, 2px);
+    box-shadow: 1px 1px 0px black;
+    background-color: var(--light-blue);
+}
+
+.confirm-btn:active {
+    transform: translate(3px, 3px);
+    box-shadow: 0px 0px 0px black;
+}

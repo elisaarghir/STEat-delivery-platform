@@ -193,7 +193,7 @@ public class OrderService : IOrderContract
             throw;
         }
 
-        OrderStore.Update(guid, o => o.FollowId = tracking.FollowId);
+        order = OrderStore.Update(guid, o => o.FollowId = tracking.FollowId);
         _logger.LogInformation("Order {Id} accepted by courier {CourierId}, followId {FollowId}", order.Id, courierId, tracking.FollowId);
         _publisher.PublishJobAccepted(order);
         return order;
@@ -207,7 +207,7 @@ public class OrderService : IOrderContract
 
         await FinishAsync(guid, order, OrderStatus.Delivered, o => o.DeliveredAt = null);
         _publisher.PublishDelivered(order);
-        OrderStore.MarkTopicForCleanup(order.Id);
+        OrderStore.MarkTopicForCleanup(guid);
         return order;
     }
 
@@ -233,7 +233,7 @@ public class OrderService : IOrderContract
         });
         _logger.LogInformation("Order {Id} failed: {Reason}", order.Id, reason);
         _publisher.PublishFailed(order);
-        OrderStore.MarkTopicForCleanup(order.Id);
+        OrderStore.MarkTopicForCleanup(guid);
         return order;
     }
 

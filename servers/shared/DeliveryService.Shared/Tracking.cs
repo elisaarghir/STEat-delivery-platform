@@ -18,6 +18,13 @@ public class DeliveryTracking
     [DataMember(Name = "startedAt")] public string StartedAt { get; set; } = "";
     [DataMember(Name = "updatedAt")] public string UpdatedAt { get; set; } = "";
     [DataMember(Name = "completedAt")] public string? CompletedAt { get; set; }
+
+    public DeliveryTracking Copy()
+    {
+        var copy = (DeliveryTracking)MemberwiseClone();
+        copy.Position = Position == null ? null : new Position(Position.Latitude, Position.Longitude);
+        return copy;
+    }
 }
 
 [DataContract]

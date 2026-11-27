@@ -1,0 +1,70 @@
+:host {
+    display: block;
+    margin: 0px;
+    padding: 0px;
+}
+
+* {
+    font-family: 'Space Grotesk',
+        -apple-system, sans-serif;
+    box-sizing: border-box;
+    text-decoration: none;
+}
+
+nav {
+    position: sticky;
+    background-color: white;
+    border-bottom: 5px solid black;
+}
+
+.header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin: auto;
+    max-width: 1200px;
+}
+
+.links {
+    display: flex;
+    align-items: center;
+    gap: 16px
+}
+
+.links>a {
+    font-size: 1.2rem;
+    font-weight: 800;
+    color: black;
+    padding: 12px 18px;
+    border-radius: 6px;
+    border: 2px solid black;
+    transition: all 0.15s ease;
+    box-shadow: 2px 2px 0px black;
+    background-color: #ADD8E6;
+}
+
+.links>a:hover {
+    transform: translate(2px, 2px);
+    box-shadow: 1px 1px 0px black;
+    background-color: #FFD60A;
+}
+
+.links>a:active {
+    transform: translate(2px, 2px);
+    box-shadow: 0px 0px 0px black;
+}
+
+h1 {
+    font-family: 'Epilogue', sans-serif;
+    font-weight: 900;
+    font-size: 1.4rem;
+    letter-spacing: -0.5px;
+    text-transform: uppercase;
+    background-color: blueviolet;
+    color: white;
+    border-radius: 6px;
+    padding: 10px 30px;
+    border: 2px solid black;
+    box-shadow: 3px 3px 0px black;
+    width: fit-content;
+}
