@@ -1,6 +1,6 @@
 const checkoutContent = `
   <template>
-    <link rel="stylesheet" href="/components/checkout-card/checkout-card.css">
+    <link rel="stylesheet" href="/components/checkout-card/checkout-card.css?v=2">
     <div class="checkout-card">
       <h2>Checkout</h2>
 
@@ -43,6 +43,10 @@ const checkoutContent = `
           <span class="popup-label">Choose delivery time</span>
           <div class="delivery-times"></div>
           <button class="popup-btn" hidden>Confirm the payment</button>
+          <div class="payment-loading" hidden role="status" aria-live="polite">
+            <span class="payment-spinner" aria-hidden="true"></span>
+            <span>Processing payment...</span>
+          </div>
         </div>
       </div>
     </div>
@@ -64,6 +68,7 @@ class CheckoutCard extends HTMLElement {
   #user = null;
   #selectedTime = null;
   #orderId = null;
+  #isPaymentPending = false;
 
   constructor() {
     super();
@@ -97,32 +102,31 @@ class CheckoutCard extends HTMLElement {
 
     const popup = this.shadowRoot.querySelector("#order-popup");
     const popupBtn = this.shadowRoot.querySelector(".popup-btn");
-    popupBtn?.addEventListener("click", () => {
-      if (this.#orderId) {
-        this.postDeliveryTime(this.#orderId, this.#selectedTime)
-          .then(() => {
-            this.postValidation(this.#orderId)
-              .then(() => {
-                this.postPayment(this.#orderId)
-                  .then(() => {
-                    popup?.setAttribute("hidden", "");
-                    window.location.href = "/pages/orders/index.html";
-                  })
-                  .catch((e) => {
-                    console.error("Failed to post payment:", e);
-                  });
-              })
-              .catch((e) => {
-                console.error("Failed to post validation:", e);
-              });
-          })
-          .catch((e) => {
-            console.error("Failed to post delivery time:", e);
-          });
+    const paymentLoading = this.shadowRoot.querySelector(".payment-loading");
+    popupBtn?.addEventListener("click", async () => {
+      if (!this.#orderId || this.#isPaymentPending) return;
+
+      this.#isPaymentPending = true;
+      popupBtn.setAttribute("hidden", "");
+      paymentLoading?.removeAttribute("hidden");
+
+      try {
+        await this.postDeliveryTime(this.#orderId, this.#selectedTime);
+        await this.postValidation(this.#orderId);
+        await this.postPayment(this.#orderId);
+        popup?.setAttribute("hidden", "");
+        localStorage.removeItem("cart");
+        window.location.href = "/pages/orders/index.html";
+      } catch (e) {
+        console.error("Failed to process payment:", e);
+        paymentLoading?.setAttribute("hidden", "");
+        popupBtn.removeAttribute("hidden");
+      } finally {
+        this.#isPaymentPending = false;
       }
     });
     popup?.addEventListener("click", (e) => {
-      if (e.target === popup) {
+      if (e.target === popup && !this.#isPaymentPending) {
         popup.setAttribute("hidden", "");
       }
 
@@ -317,6 +321,7 @@ class CheckoutCard extends HTMLElement {
   async #handleConfirmOrder() {
     const popup = this.shadowRoot.querySelector("#order-popup");
     const popupBtn = this.shadowRoot.querySelector(".popup-btn");
+    const paymentLoading = this.shadowRoot.querySelector(".payment-loading");
     const timesContainer = this.shadowRoot.querySelector(".delivery-times");
 
     if (this.#items.size === 0) return;
@@ -336,6 +341,8 @@ class CheckoutCard extends HTMLElement {
 
       timesContainer.replaceChildren();
       popupBtn.setAttribute("hidden", "");
+      paymentLoading?.setAttribute("hidden", "");
+      this.#isPaymentPending = false;
       this.#selectedTime = null;
 
       times.forEach((time) => {
