@@ -1,6 +1,7 @@
 const cartContent = `
   <template>
     <link rel="stylesheet" href="/components/cart-card/cart-card.css">
+    <link rel="stylesheet" href="/helpers/discount-visuals.css">
     <div class="cart">
       <h2>Cart</h2>
       <ul class="items"></ul>
@@ -13,6 +14,7 @@ const cartContent = `
             <button class="decrease-btn" title="Decrease">-</button>
             <button class="increase-btn" title="Increase">+</button>
           </div>
+          <span class="item-price"></span>
         </li>
       </template>
       <p class="total"></p>
@@ -82,12 +84,19 @@ class CartCard extends HTMLElement {
     for (const { dish, quantity } of this.#items.values()) {
       const itemEl = itemTemplate.content.cloneNode(true);
       itemEl.querySelector(".item-info").textContent = `${dish.name} x ${quantity}`;
+      const itemTotal = (dish.cost ?? 0) * quantity;
+      itemEl.querySelector(".item-price").replaceChildren(
+        window.discountVisual.createPriceDisplay(itemTotal, dish.restaurantId),
+      );
       itemEl.querySelector(".decrease-btn").addEventListener("click", () => this.decrease(dish));
       itemEl.querySelector(".increase-btn").addEventListener("click", () => this.increase(dish));
       itemEl.querySelector(".remove-btn").addEventListener("click", () => this.remove(dish));
       ul.appendChild(itemEl);
     }
-    this.shadowRoot.querySelector(".total").textContent = this.total + ' €';
+    const items = Array.from(this.#items.values());
+    this.shadowRoot.querySelector(".total").replaceChildren(
+      window.discountVisual.createTotalPriceDisplay(items),
+    );
     this.shadowRoot.querySelector(".time").textContent = this.time + ' min';
   }
 

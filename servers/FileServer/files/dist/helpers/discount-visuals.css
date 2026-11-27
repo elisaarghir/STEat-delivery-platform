@@ -1,0 +1,37 @@
+.regular-price {
+    display: inline-block;
+    white-space: nowrap;
+}
+
+.discount-price {
+    display: inline-flex;
+    align-items: center;
+    justify-content: inherit;
+    flex-wrap: wrap;
+    gap: 0.35em;
+    vertical-align: middle;
+}
+
+.discount-price__original {
+    color: #666;
+    font-size: 0.82em;
+    font-weight: 600;
+    white-space: nowrap;
+    text-decoration-thickness: 2px;
+}
+
+.discount-price__current {
+    color: #c91f1f;
+    font-weight: 900;
+    white-space: nowrap;
+}
+
+.discount-price__badge {
+    display: inline-block;
+    padding: 0.12em 0.38em;
+    border: 1px solid #000;
+    background: #ff3b30;
+    color: #fff;
+    font: 900 0.68em/1.2 'Space Mono', ui-monospace, 'Courier New', monospace;
+    white-space: nowrap;
+}

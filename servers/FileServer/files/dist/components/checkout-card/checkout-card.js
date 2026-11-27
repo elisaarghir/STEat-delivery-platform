@@ -1,6 +1,7 @@
 const checkoutContent = `
   <template>
     <link rel="stylesheet" href="/components/checkout-card/checkout-card.css?v=2">
+    <link rel="stylesheet" href="/helpers/discount-visuals.css">
     <div class="checkout-card">
       <h2>Checkout</h2>
 
@@ -197,13 +198,17 @@ class CheckoutCard extends HTMLElement {
       itemEl.querySelector(".item-name").textContent = dish.name ?? "Dish";
       itemEl.querySelector(".item-qty").textContent = `x ${quantity}`;
       const itemTotalCost = ((dish.cost ?? 0) * quantity);
-      itemEl.querySelector(".item-price").textContent = `${itemTotalCost} €`;
+      itemEl.querySelector(".item-price").replaceChildren(
+        window.discountVisual.createPriceDisplay(itemTotalCost, dish.restaurantId),
+      );
       ul.appendChild(itemEl);
     }
 
     const totalEl = this.shadowRoot.querySelector(".total");
     const timeEl = this.shadowRoot.querySelector(".time");
-    if (totalEl) totalEl.textContent = `${this.total} €`;
+    if (totalEl) {
+      totalEl.replaceChildren(window.discountVisual.createTotalPriceDisplay(Array.from(this.#items.values())));
+    }
     if (timeEl) timeEl.textContent = `${this.time} min`;
   }
 
