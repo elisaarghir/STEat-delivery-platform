@@ -12,13 +12,18 @@ public enum UpdateResult
 
 public static class OrderStore
 {
-    private static readonly ConcurrentDictionary<Guid, DeliveryOrder> Orders = new();
+    private static readonly JsonFile<DeliveryOrder> File = new("deliveries");
+    private static readonly ConcurrentDictionary<Guid, DeliveryOrder> Orders = new(File.Load().ToDictionary(o => Guid.Parse(o.Id)));
     private static readonly ConcurrentDictionary<string, DateTime> TopicsToClean = new();
     private static readonly object UpdateLock = new();
 
     public static void Save(Guid id, DeliveryOrder order)
     {
-        Orders[id] = order;
+        lock (UpdateLock)
+        {
+            Orders[id] = order;
+            File.Save(Orders.Values);
+        }
     }
 
     public static DeliveryOrder? GetById(Guid id)
@@ -50,6 +55,7 @@ public static class OrderStore
 
             order.Status = newStatus;
             change?.Invoke(order);
+            File.Save(Orders.Values);
             return UpdateResult.Updated;
         }
     }
@@ -81,6 +87,7 @@ public static class OrderStore
             if (Orders.TryGetValue(id, out DeliveryOrder? order))
             {
                 change(order);
+                File.Save(Orders.Values);
             }
         }
     }

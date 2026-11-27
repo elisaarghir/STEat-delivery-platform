@@ -21,12 +21,17 @@ public enum AssignmentResult
 
 public static class CourierStore
 {
-    private static readonly ConcurrentDictionary<Guid, Courier> Couriers = new();
+    private static readonly JsonFile<Courier> File = new("couriers");
+    private static readonly ConcurrentDictionary<Guid, Courier> Couriers = new(File.Load().ToDictionary(c => Guid.Parse(c.Id)));
     private static readonly object WriteLock = new();
 
     public static void Add(Guid id, Courier courier)
     {
-        Couriers[id] = courier;
+        lock (WriteLock)
+        {
+            Couriers[id] = courier;
+            File.Save(Couriers.Values);
+        }
     }
 
     public static Courier? GetById(Guid id)
@@ -53,6 +58,7 @@ public static class CourierStore
 
             change(courier);
             courier.UpdatedAt = DateTime.UtcNow.ToString("o");
+            File.Save(Couriers.Values);
             return courier;
         }
     }
@@ -78,6 +84,7 @@ public static class CourierStore
 
             courier.CurrentOrderIds.Add(orderId);
             courier.UpdatedAt = DateTime.UtcNow.ToString("o");
+            File.Save(Couriers.Values);
             return AssignmentResult.Done;
         }
     }
@@ -97,6 +104,7 @@ public static class CourierStore
             }
 
             courier.UpdatedAt = DateTime.UtcNow.ToString("o");
+            File.Save(Couriers.Values);
             return AssignmentResult.Done;
         }
     }
@@ -116,6 +124,7 @@ public static class CourierStore
             }
 
             Couriers.TryRemove(id, out _);
+            File.Save(Couriers.Values);
             return DeleteResult.Deleted;
         }
     }
