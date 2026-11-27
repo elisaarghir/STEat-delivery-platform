@@ -1,24 +1,85 @@
-const userId = localStorage.getItem("userId");
+const loginView = document.getElementById("login-view");
+const profileView = document.getElementById("profile-view");
 
-async function getUserData() {
-  const response = await fetch(`/api/user/${userId}/get`);
+async function getAllUser() {
+  const response = await fetch(`/api/user/get`);
   if (!response.ok) {
-    throw new Error("Failed to fetch user data");
+    throw new Error("Failed to fetch restaurants");
   }
+
   const data = await response.json();
   return data;
 }
 
-const username = document.getElementById("username");
-const adress = document.getElementById("adress");
+async function getUser(id) {
+  const response = await fetch(`/api/user/${id}/get`);
+  if (!response.ok) {
+    throw new Error("Failed to fetch restaurants");
+  }
+
+  const data = await response.json();
+  return data;
+}
+
+function showLogin() {
+  loginView.style.display = "block";
+  profileView.style.display = "none";
+}
+
+function showProfile() {
+  loginView.style.display = "none";
+  profileView.style.display = "block";
+}
+
+async function getUserData() {
+  const userId = localStorage.getItem("userId");
+  const response = await fetch(`/api/user/${userId}/get`);
+  if (!response.ok) {
+    throw new Error("Failed to fetch user data");
+  }
+  return await response.json();
+}
 
 document.addEventListener("DOMContentLoaded", async () => {
-  const data = await getUserData();
-  username.value = data.name;
-  adress.textContent = data.location.city + ", " + data.location.road + ", " + data.location.number;
-});
+  const userId = localStorage.getItem("userId");
 
-document.addEventListener("DOMContentLoaded", () => {
-  const form = document.getElementById("profile-form");
-  form?.addEventListener("submit", (event) => event.preventDefault());
+  if (!userId) {
+    showLogin();
+  } else {
+    showProfile();
+    try {
+      const data = await getUserData();
+      document.getElementById("username").value = data.name;
+      document.getElementById("adress").textContent =
+        data.location.city + ", " + data.location.road + ", " + data.location.number;
+    } catch (e) {
+      console.error("Error loading user data:", e);
+    }
+  }
+
+
+  const loginForm = document.getElementById("login-form");
+  loginForm?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const loginUsername = document.getElementById("login-username").value.trim();
+    if (loginUsername) {
+      const users = await getAllUser();
+      console.log(users, loginUsername);
+      const user = users.find((user) => user.name === loginUsername);
+      console.log(user);
+      if (user) {
+        localStorage.setItem("userId", user.id);
+        location.reload();
+      }
+    }
+  });
+
+  const profileForm = document.getElementById("profile-form");
+  profileForm?.addEventListener("submit", (event) => event.preventDefault());
+
+  const btnLogout = document.getElementById("btn-logout");
+  btnLogout?.addEventListener("click", () => {
+    localStorage.clear();
+    location.reload();
+  });
 });
