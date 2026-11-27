@@ -13,8 +13,9 @@ public enum UpdateResult
 
 public static class TrackingStore
 {
-    private static readonly ConcurrentDictionary<Guid, DeliveryTracking> Trackings = new();
-    private static readonly Dictionary<string, Guid> FollowIdByOrderId = new();
+    private static readonly JsonFile<DeliveryTracking> File = new("tracking");
+    private static readonly ConcurrentDictionary<Guid, DeliveryTracking> Trackings = new(File.Load().ToDictionary(t => Guid.Parse(t.FollowId)));
+    private static readonly Dictionary<string, Guid> FollowIdByOrderId = Trackings.ToDictionary(t => t.Value.OrderId, t => t.Key);
     private static readonly object WriteLock = new();
 
     public static bool TryAdd(Guid followId, DeliveryTracking tracking)
@@ -26,21 +27,26 @@ public static class TrackingStore
                 return false;
             }
 
-            Trackings[followId] = tracking;
+            Trackings[followId] = tracking.Copy();
+            File.Save(Trackings.Values);
             return true;
         }
     }
 
     public static DeliveryTracking? GetById(Guid followId)
     {
-        return Trackings.TryGetValue(followId, out DeliveryTracking? tracking) ? tracking : null;
+        lock (WriteLock)
+        {
+            return Trackings.GetValueOrDefault(followId)?.Copy();
+        }
     }
 
     public static UpdateResult Update(Guid followId, Action<DeliveryTracking> change, out DeliveryTracking? tracking)
     {
         lock (WriteLock)
         {
-            if (!Trackings.TryGetValue(followId, out tracking))
+            tracking = Trackings.GetValueOrDefault(followId)?.Copy();
+            if (tracking == null)
             {
                 return UpdateResult.NotFound;
             }
@@ -58,6 +64,8 @@ public static class TrackingStore
                 tracking.CompletedAt = now;
             }
 
+            Trackings[followId] = tracking.Copy();
+            File.Save(Trackings.Values);
             return UpdateResult.Updated;
         }
     }
@@ -77,6 +85,7 @@ public static class TrackingStore
                 FollowIdByOrderId.Remove(entry.Value.OrderId);
             }
 
+            if (expired.Count > 0) File.Save(Trackings.Values);
             return expired.Select(entry => entry.Value.FollowId).ToList();
         }
     }

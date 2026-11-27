@@ -1,7 +1,7 @@
 const userId = localStorage.getItem("userId");
 
 async function getUserData() {
-  const response = await fetch(`http://localhost:9001/api/user/${userId}/get`);
+  const response = await fetch(`/api/user/${userId}/get`);
   if (!response.ok) {
     throw new Error("Failed to fetch user data");
   }

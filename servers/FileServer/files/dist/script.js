@@ -1,5 +1,5 @@
 async function getRestaurants() {
-  const response = await fetch("http://localhost:9001/api/catalog/get");
+  const response = await fetch("/api/catalog/get");
 
   if (!response.ok) {
     throw new Error("Failed to fetch restaurants");
@@ -9,7 +9,7 @@ async function getRestaurants() {
   return data;
 }
 async function getAllUser() {
-  const response = await fetch(`http://localhost:9001/api/user/get`);
+  const response = await fetch(`/api/user/get`);
   if (!response.ok) {
     throw new Error("Failed to fetch restaurants");
   }
@@ -19,7 +19,7 @@ async function getAllUser() {
 }
 
 async function getUser(id) {
-  const response = await fetch(`http://localhost:9001/api/user/${id}/get`);
+  const response = await fetch(`/api/user/${id}/get`);
   if (!response.ok) {
     throw new Error("Failed to fetch restaurants");
   }

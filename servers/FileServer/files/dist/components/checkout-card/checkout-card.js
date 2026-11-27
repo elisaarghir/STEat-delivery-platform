@@ -48,7 +48,7 @@ const checkoutContent = `
 `;
 
 async function getUserData(userId) {
-  const response = await fetch(`http://localhost:9001/api/user/${userId}/get`);
+  const response = await fetch(`/api/user/${userId}/get`);
   if (!response.ok) {
     throw new Error("Failed to fetch user data");
   }
@@ -180,7 +180,7 @@ class CheckoutCard extends HTMLElement {
   }
 
   async #createOrder(userId, restaurantId) {
-    const response = await fetch("http://localhost:9001/api/order/create", {
+    const response = await fetch("/api/order/create", {
       method: "POST",
       headers: {
         "Content-Type": "application/json"
