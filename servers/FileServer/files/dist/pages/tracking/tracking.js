@@ -6,15 +6,15 @@ const message = document.querySelector('#tracking-message');
 const details = document.querySelector('#order-details');
 
 async function loadOrder() {
-    message.textContent = 'Chargement de la commande…';
+    message.textContent = 'Loading order…';
     try {
         const order = id ? await getOrderById(id) : null;
         if (!order) {
             details.hidden = true;
-            message.textContent = id ? 'Commande introuvable.' : 'Sélectionnez une commande depuis « Mes commandes ».';
+            message.textContent = id ? 'Order not found.' : 'Select an order from "My Orders".';
             return;
         }
-        document.querySelector('#delivery-id').textContent = `Commande n°${order.deliveryInfos.deliveryId}`;
+        document.querySelector('#delivery-id').textContent = `Order #${order.orderNumber}`;
         details.order = order;
         details.hidden = false;
         message.textContent = '';

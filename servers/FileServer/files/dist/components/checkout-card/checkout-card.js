@@ -1,6 +1,6 @@
 const checkoutContent = `
   <template>
-    <link rel="stylesheet" href="/components/checkout-card/checkout-card.css">
+    <link rel="stylesheet" href="/components/checkout-card/checkout-card.css?v=2">
     <div class="checkout-card">
       <h2>Checkout</h2>
 
@@ -44,6 +44,10 @@ const checkoutContent = `
           <span class="popup-label">Choose delivery time</span>
           <div class="delivery-times"></div>
           <button class="popup-btn" hidden>Confirm the payment</button>
+          <div class="payment-loading" hidden role="status" aria-live="polite">
+            <span class="payment-spinner" aria-hidden="true"></span>
+            <span>Processing payment...</span>
+          </div>
           <p class="payment-message" role="status"></p>
         </div>
       </div>
@@ -67,6 +71,7 @@ class CheckoutCard extends HTMLElement {
   #selectedTime = null;
   #orderId = null;
   #validated = false;
+  #isPaymentPending = false;
 
   constructor() {
     super();
@@ -107,11 +112,14 @@ class CheckoutCard extends HTMLElement {
 
     const popup = this.shadowRoot.querySelector("#order-popup");
     const popupBtn = this.shadowRoot.querySelector(".popup-btn");
+    const paymentLoading = this.shadowRoot.querySelector(".payment-loading");
     popupBtn?.addEventListener("click", async () => {
-      if (!this.#orderId || !this.#selectedTime || popupBtn.disabled) return;
+      if (!this.#orderId || !this.#selectedTime || this.#isPaymentPending) return;
       const message = this.shadowRoot.querySelector(".payment-message");
-      popupBtn.disabled = true;
-      message.textContent = "Confirming your order…";
+      this.#isPaymentPending = true;
+      popupBtn.hidden = true;
+      paymentLoading.hidden = false;
+      message.textContent = "";
       try {
         if (!this.#validated) {
           await this.postDeliveryTime(this.#orderId, this.#selectedTime);
@@ -120,16 +128,21 @@ class CheckoutCard extends HTMLElement {
           this.shadowRoot.querySelectorAll(".time-btn").forEach(button => { button.disabled = true; });
         }
         const paid = await this.postPayment(this.#orderId);
+        popup.hidden = true;
+        localStorage.removeItem("cart");
         window.location.href = paid?.deliveryId
           ? `/pages/tracking/?id=${encodeURIComponent(paid.deliveryId)}`
           : "/pages/orders/";
       } catch (error) {
         message.textContent = error.message;
-        popupBtn.disabled = false;
+        popupBtn.hidden = false;
+      } finally {
+        paymentLoading.hidden = true;
+        this.#isPaymentPending = false;
       }
     });
     popup?.addEventListener("click", (e) => {
-      if (e.target === popup) {
+      if (e.target === popup && !this.#isPaymentPending) {
         popup.setAttribute("hidden", "");
       }
 
@@ -322,6 +335,7 @@ class CheckoutCard extends HTMLElement {
   async #handleConfirmOrder() {
     const popup = this.shadowRoot.querySelector("#order-popup");
     const popupBtn = this.shadowRoot.querySelector(".popup-btn");
+    const paymentLoading = this.shadowRoot.querySelector(".payment-loading");
     const timesContainer = this.shadowRoot.querySelector(".delivery-times");
     const confirmBtn = this.shadowRoot.querySelector(".confirm-btn");
     const message = this.shadowRoot.querySelector(".message");
@@ -349,8 +363,9 @@ class CheckoutCard extends HTMLElement {
 
       timesContainer.replaceChildren();
       popupBtn.setAttribute("hidden", "");
-      popupBtn.disabled = false;
       this.shadowRoot.querySelector(".payment-message").textContent = "";
+      paymentLoading?.setAttribute("hidden", "");
+      this.#isPaymentPending = false;
       this.#selectedTime = null;
 
       times.forEach((time) => {
@@ -358,6 +373,7 @@ class CheckoutCard extends HTMLElement {
         btn.className = "time-btn";
         btn.textContent = time.slice(0, 5);
         btn.addEventListener("click", () => {
+          if (this.#isPaymentPending) return;
           timesContainer.querySelectorAll(".time-btn").forEach((b) => b.classList.remove("selected"));
           btn.classList.add("selected");
           this.#selectedTime = time;

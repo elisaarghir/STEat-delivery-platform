@@ -1,7 +1,7 @@
 export const statusLabels = {
-    PENDING: 'Commande envoyée', PREPARING: 'Préparation en cours',
-    IN_PROGRESS: 'Livraison en cours', SUCCESS: 'Commande livrée',
-    FAILED: 'Échec de la livraison'
+    PENDING: 'Order sent', PREPARING: 'Preparing',
+    IN_PROGRESS: 'Out for delivery', SUCCESS: 'Delivered',
+    FAILED: 'Delivery failed'
 };
 
 async function request(url) {
@@ -10,14 +10,26 @@ async function request(url) {
     return response.json();
 }
 
+function compareOrdersByDateDesc(a, b) {
+    const timeA = Date.parse(a.timing?.estimatedArrivalAt ?? a.timing?.sentAt ?? '');
+    const timeB = Date.parse(b.timing?.estimatedArrivalAt ?? b.timing?.sentAt ?? '');
+    if (Number.isFinite(timeA) && Number.isFinite(timeB)) {
+        return timeB - timeA;
+    }
+    return (b.deliveryInfos?.time ?? '').localeCompare(a.deliveryInfos?.time ?? '');
+}
+
 export async function getOrders() {
     const userId = localStorage.getItem('userId');
-    if (!userId) throw new Error('Connectez-vous dans Profil pour consulter vos commandes.');
+    if (!userId) throw new Error('Select a user in Profile to view your orders.');
     const orders = await request(`/api/order/history/${encodeURIComponent(userId)}`);
-    return orders.map(order => {
-        const id = order.deliveryInfos.deliveryId;
-        return { ...order, ps7Id: id.startsWith('UNAVAILABLE-') ? null : id };
-    });
+    return orders
+        .slice()
+        .sort(compareOrdersByDateDesc)
+        .map((order, index, sorted) => {
+            const id = order.deliveryInfos.deliveryId;
+            return { ...order, orderNumber: sorted.length - index, ps7Id: id.startsWith('UNAVAILABLE-') ? null : id };
+        });
 }
 
 export async function getOrderById(id) {

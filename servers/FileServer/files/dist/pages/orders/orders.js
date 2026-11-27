@@ -14,8 +14,9 @@ async function loadOrders() {
             const item = document.createElement('li');
             const card = document.createElement('order-card');
             card.setAttribute('order-id', order.deliveryInfos.deliveryId);
+            card.setAttribute('order-number', String(order.orderNumber));
             card.setAttribute('restaurant', order.restaurant.name);
-            card.setAttribute('status', statusLabels[order.deliveryStatus] ?? 'Statut inconnu');
+            card.setAttribute('status', statusLabels[order.deliveryStatus] ?? 'Unknown status');
             card.setAttribute('time', order.deliveryInfos.time.slice(0, 5));
             item.append(card);
             const finished = ['SUCCESS', 'FAILED'].includes(order.deliveryStatus);
@@ -24,7 +25,8 @@ async function loadOrders() {
         for (const list of [currentList, pastList]) {
             if (!list.children.length) {
                 const item = document.createElement('li');
-                item.textContent = 'Aucune commande.';
+                item.className = 'empty-orders';
+                item.textContent = 'No orders.';
                 list.append(item);
             }
         }

@@ -20,7 +20,7 @@ template.innerHTML = `
 
 class OrderCard extends HTMLElement {
   static get observedAttributes() {
-    return ['order-id', 'restaurant', 'status', 'time'];
+    return ['order-id', 'order-number', 'restaurant', 'status', 'time'];
   }
 
   constructor() {
@@ -38,13 +38,14 @@ class OrderCard extends HTMLElement {
 
   render() {
     const id = this.getAttribute('order-id') ?? '';
-    this.shadowRoot.querySelector('.number').textContent = `Order #${id}`;
+    const number = this.getAttribute('order-number') ?? id;
+    this.shadowRoot.querySelector('.number').textContent = `Order #${number}`;
     for (const field of ['restaurant', 'status', 'time']) {
       this.shadowRoot.querySelector(`.${field}`).textContent = this.getAttribute(field) ?? '';
     }
     const link = this.shadowRoot.querySelector('.tracking');
     link.href = `/pages/tracking/?id=${encodeURIComponent(id)}`;
-    link.setAttribute('aria-label', `Track order #${id}`);
+    link.setAttribute('aria-label', `Track order #${number}`);
   }
 }
 
