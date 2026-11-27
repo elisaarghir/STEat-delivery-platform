@@ -44,4 +44,12 @@ public interface IOrderContract
                ResponseFormat = WebMessageFormat.Json,
                BodyStyle = WebMessageBodyStyle.Bare)]
     Task<DeliveryOrder> DeliverOrder(string id);
+
+    [OperationContract]
+    [WebInvoke(Method = "POST",
+               UriTemplate = "orders/{id}/fail",
+               RequestFormat = WebMessageFormat.Json,
+               ResponseFormat = WebMessageFormat.Json,
+               BodyStyle = WebMessageBodyStyle.Bare)]
+    Task<DeliveryOrder> FailOrder(string id, FailOrderRequest request);
 }
