@@ -48,6 +48,16 @@ The frontend uses relative `/ps7/` URLs. The gateway routes `orders`, `tracking`
 `itinerary` to ports 8003, 8005 and 8004; other PS7 paths still go to Core on 8000.
 Backend addresses are configured in `gateway/Gateway/Gateway/appsettings.json`; no CORS is required.
 
+### Persistent JSON data
+
+Order, Courier and Tracking save their data after each change in `data/deliveries.json`,
+`data/couriers.json` and `data/tracking.json` at the repository root. These local files are
+ignored by Git and are outside FileServer's public directory. Set `PS7_DATA_DIR` to use
+another directory (an absolute path is recommended when starting multiple services).
+Publishing the servers does not reset the data. Run only one instance of each service per data directory.
+Writes replace the previous file atomically. Invalid JSON causes an error rather than silently resetting data.
+Completed tracking entries still follow the existing cleanup retention policy.
+
 ### 1. Publish the servers and gateway
 
 `services.py` starts the programs from the `Releases` folder. This folder is not on Git, so everyone has to create it.
