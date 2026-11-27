@@ -12,6 +12,13 @@ public class Courier
     [DataMember(Name = "currentOrderIds")] public List<string> CurrentOrderIds { get; set; } = [];
     [DataMember(Name = "createdAt")] public string CreatedAt { get; set; } = "";
     [DataMember(Name = "updatedAt")] public string UpdatedAt { get; set; } = "";
+
+    public Courier Copy()
+    {
+        var copy = (Courier)MemberwiseClone();
+        copy.CurrentOrderIds = [.. CurrentOrderIds];
+        return copy;
+    }
 }
 
 [DataContract]

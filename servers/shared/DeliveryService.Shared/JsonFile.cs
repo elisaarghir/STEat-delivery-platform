@@ -22,15 +22,10 @@ public sealed class JsonFile<T>
         path = Path.Combine(directory, name + ".json");
     }
 
-    public List<T> Load(string? initialFile = null)
-    {
-        if (File.Exists(path)) return Read(path);
-        if (initialFile == null) return [];
+    public List<T> Load() => File.Exists(path) ? Read(path) : [];
 
-        var initialValues = Read(Path.Combine(AppContext.BaseDirectory, initialFile));
-        Save(initialValues);
-        return initialValues;
-    }
+    public static List<T> LoadInitial(string initialFile) =>
+        Read(Path.Combine(AppContext.BaseDirectory, initialFile));
 
     private static List<T> Read(string path) =>
         JsonSerializer.Deserialize<List<T>>(File.ReadAllText(path), Options)

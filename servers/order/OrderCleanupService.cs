@@ -22,15 +22,18 @@ public class OrderCleanupService : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        await Task.Yield();
         using var timer = new PeriodicTimer(_interval);
 
-        while (await timer.WaitForNextTickAsync(stoppingToken))
+        do
         {
-            foreach (string orderId in OrderStore.TakeTopicsDeliveredBefore(DateTime.UtcNow - _retention))
+            foreach (string orderId in OrderStore.GetTopicsDeliveredBefore(DateTime.UtcNow - _retention))
             {
                 bool topicDeleted = _publisher.DeleteOrderTopic(orderId);
+                if (topicDeleted) OrderStore.MarkTopicCleaned(orderId);
                 _logger.LogInformation("Cleanup of order {OrderId}, topic deleted: {TopicDeleted}", orderId, topicDeleted);
             }
         }
+        while (await timer.WaitForNextTickAsync(stoppingToken));
     }
 }

@@ -34,9 +34,9 @@ Start ActiveMQ, then run `py services.py start` to launch the PS7 services, File
 and the gateway. Start the COO Java HTTP server with `mvn compile exec:java@server`
 in the Java repository.
 Open `http://localhost:8080/pages/orders/` to view Alice's order history from COO.
-A new COO database contains five fixed past orders. On first use, the Order service copies the
-matching deliveries from its bundled `initial/deliveries.json` to the local data directory.
-Use a fresh data directory in both projects if you want to try these samples alongside an existing setup.
+A new COO database contains five fixed past orders. At startup, the Order service adds
+missing deliveries from its bundled `initial/deliveries.json` and keeps existing records.
+Use a fresh COO data directory if you want to try the sample orders alongside an existing setup.
 The map requests the route from PS7. Internet access and Itinerary API keys are required for route calculation.
 The frontend uses relative `/ps7/` URLs. The gateway routes `orders`, `tracking` and
 `itinerary` to ports 8003, 8005 and 8004; other PS7 paths still go to Core on 8000.
@@ -51,6 +51,7 @@ another directory (an absolute path is recommended when starting multiple servic
 Publishing the servers does not reset the data. Run only one instance of each service per data directory.
 Writes replace the previous file atomically. Invalid JSON causes an error rather than silently resetting data.
 Completed tracking entries still follow the existing cleanup retention policy.
+Order topics pending cleanup are saved with their delivery and retried after a restart or broker failure.
 
 ### 1. Publish the servers and gateway
 

@@ -27,7 +27,7 @@ public static class TrackingStore
                 return false;
             }
 
-            Trackings[followId] = tracking;
+            Trackings[followId] = tracking.Copy();
             File.Save(Trackings.Values);
             return true;
         }
@@ -35,14 +35,18 @@ public static class TrackingStore
 
     public static DeliveryTracking? GetById(Guid followId)
     {
-        return Trackings.TryGetValue(followId, out DeliveryTracking? tracking) ? tracking : null;
+        lock (WriteLock)
+        {
+            return Trackings.GetValueOrDefault(followId)?.Copy();
+        }
     }
 
     public static UpdateResult Update(Guid followId, Action<DeliveryTracking> change, out DeliveryTracking? tracking)
     {
         lock (WriteLock)
         {
-            if (!Trackings.TryGetValue(followId, out tracking))
+            tracking = Trackings.GetValueOrDefault(followId)?.Copy();
+            if (tracking == null)
             {
                 return UpdateResult.NotFound;
             }
@@ -60,6 +64,7 @@ public static class TrackingStore
                 tracking.CompletedAt = now;
             }
 
+            Trackings[followId] = tracking.Copy();
             File.Save(Trackings.Values);
             return UpdateResult.Updated;
         }

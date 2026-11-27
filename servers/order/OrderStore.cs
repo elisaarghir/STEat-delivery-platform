@@ -1,5 +1,5 @@
 using DeliveryService.Shared;
-using System.Collections.Concurrent;
+using System.Globalization;
 
 namespace OrderServer;
 
@@ -13,37 +13,75 @@ public enum UpdateResult
 public static class OrderStore
 {
     private static readonly JsonFile<DeliveryOrder> File = new("deliveries");
-    private static readonly ConcurrentDictionary<Guid, DeliveryOrder> Orders = new(File.Load("initial/deliveries.json").ToDictionary(o => Guid.Parse(o.Id)));
-    private static readonly ConcurrentDictionary<string, DateTime> TopicsToClean = new();
+    private static Dictionary<Guid, DeliveryOrder> Orders = LoadOrders();
     private static readonly object UpdateLock = new();
+
+    private static Dictionary<Guid, DeliveryOrder> LoadOrders()
+    {
+        var orders = File.Load().ToDictionary(o => Guid.Parse(o.Id));
+        var initial = JsonFile<DeliveryOrder>.LoadInitial("initial/deliveries.json").ToDictionary(o => Guid.Parse(o.Id));
+        bool changed = false;
+
+        foreach (var (id, order) in orders)
+        {
+            // Older files have no cleanup marker. The sample deliveries never created topics.
+            if (order.Status == OrderStatus.Delivered && order.TopicCleanupPending == null && !initial.ContainsKey(id))
+            {
+                order.TopicCleanupPending = true;
+                changed = true;
+            }
+        }
+
+        foreach (var (id, order) in initial)
+        {
+            changed |= orders.TryAdd(id, order);
+        }
+
+        if (changed) File.Save(orders.Values);
+        return orders;
+    }
+
+    private static void Persist(Guid id, DeliveryOrder order)
+    {
+        var updated = new Dictionary<Guid, DeliveryOrder>(Orders) { [id] = order.Copy() };
+        File.Save(updated.Values);
+        Orders = updated;
+    }
 
     public static void Save(Guid id, DeliveryOrder order)
     {
         lock (UpdateLock)
         {
-            Orders[id] = order;
-            File.Save(Orders.Values);
+            Persist(id, order);
         }
     }
 
     public static DeliveryOrder? GetById(Guid id)
     {
-        return Orders.TryGetValue(id, out DeliveryOrder? order) ? order : null;
+        lock (UpdateLock)
+        {
+            return Orders.GetValueOrDefault(id)?.Copy();
+        }
     }
 
     public static List<DeliveryOrder> GetAll(string? status)
     {
-        return Orders.Values
-            .Where(o => status == null || o.Status == status)
-            .OrderBy(o => o.CreatedAt)
-            .ToList();
+        lock (UpdateLock)
+        {
+            return Orders.Values
+                .Where(o => status == null || o.Status == status)
+                .OrderBy(o => o.CreatedAt)
+                .Select(o => o.Copy())
+                .ToList();
+        }
     }
 
     public static UpdateResult ChangeStatus(Guid id, string expectedStatus, string newStatus, Action<DeliveryOrder>? change, out DeliveryOrder? order)
     {
         lock (UpdateLock)
         {
-            if (!Orders.TryGetValue(id, out order))
+            order = Orders.GetValueOrDefault(id)?.Copy();
+            if (order == null)
             {
                 return UpdateResult.NotFound;
             }
@@ -55,40 +93,37 @@ public static class OrderStore
 
             order.Status = newStatus;
             change?.Invoke(order);
-            File.Save(Orders.Values);
+            Persist(id, order);
             return UpdateResult.Updated;
         }
     }
 
-    public static void MarkTopicForCleanup(string orderId)
-    {
-        TopicsToClean[orderId] = DateTime.UtcNow;
-    }
+    public static void MarkTopicForCleanup(Guid id) => Update(id, order => order.TopicCleanupPending = true);
 
-    public static List<string> TakeTopicsDeliveredBefore(DateTime cutoffUtc)
-    {
-        List<string> expired = TopicsToClean
-            .Where(entry => entry.Value < cutoffUtc)
-            .Select(entry => entry.Key)
-            .ToList();
+    public static void MarkTopicCleaned(string orderId) =>
+        Update(Guid.Parse(orderId), order => order.TopicCleanupPending = false);
 
-        foreach (string orderId in expired)
-        {
-            TopicsToClean.TryRemove(orderId, out _);
-        }
-
-        return expired;
-    }
-
-    public static void Update(Guid id, Action<DeliveryOrder> change)
+    public static List<string> GetTopicsDeliveredBefore(DateTime cutoffUtc)
     {
         lock (UpdateLock)
         {
-            if (Orders.TryGetValue(id, out DeliveryOrder? order))
-            {
-                change(order);
-                File.Save(Orders.Values);
-            }
+            return Orders.Values
+                .Where(order => order.Status == OrderStatus.Delivered && order.TopicCleanupPending == true
+                    && DateTimeOffset.TryParse(order.DeliveredAt, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var deliveredAt)
+                    && deliveredAt.UtcDateTime < cutoffUtc)
+                .Select(order => order.Id)
+                .ToList();
+        }
+    }
+
+    public static DeliveryOrder Update(Guid id, Action<DeliveryOrder> change)
+    {
+        lock (UpdateLock)
+        {
+            DeliveryOrder order = Orders[id].Copy();
+            change(order);
+            Persist(id, order);
+            return order;
         }
     }
 }

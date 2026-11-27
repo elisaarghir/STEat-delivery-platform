@@ -14,6 +14,8 @@ public class Address
     [DataMember(Name = "latitude")][JsonPropertyName("latitude")] public double? Latitude { get; set; }
     [DataMember(Name = "longitude")][JsonPropertyName("longitude")] public double? Longitude { get; set; }
 
+    public Address Copy() => (Address)MemberwiseClone();
+
     public bool HasCoordinates() => Latitude is >= -90 and <= 90 && Longitude is >= -180 and <= 180;
 
     public bool IsComplete() =>
