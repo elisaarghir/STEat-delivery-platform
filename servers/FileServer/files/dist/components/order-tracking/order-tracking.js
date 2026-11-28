@@ -2,6 +2,7 @@ import { statusLabels, getOrderById } from '../../helpers/orders-api.js';
 import { getDelivery, getTracking, getRoute } from '../../helpers/ps7-api.js';
 
 const ps7Statuses = { ACCEPTED: 'IN_PROGRESS', DELIVERED: 'SUCCESS', FAILED: 'FAILED' };
+const SIMULATE_DELIVERY_LABEL = 'Simulate delivery';
 
 const template = document.createElement('template');
 template.innerHTML = `
@@ -17,7 +18,7 @@ template.innerHTML = `
         <div class="status-heading">
             <h2 class="section-title">Status</h2>
             <button class="simulate" type="button" hidden>
-                <span class="simulate-label">Simuler la livraison</span>
+                <span class="simulate-label">${SIMULATE_DELIVERY_LABEL}</span>
                 <span class="simulate-thumb" aria-hidden="true"></span>
             </button>
         </div>
@@ -208,7 +209,7 @@ class OrderTracking extends HTMLElement {
             };
             addPlace(delivery?.restaurantLocation ?? order.restaurant.location, points?.[0],
                 `Restaurant · ${order.restaurant.name}`, '#FF69B4');
-            addPlace(delivery?.userLocation ?? order.deliveryInfos.location, points?.at(-1), 'Client', '#ADD8E6');
+            addPlace(delivery?.userLocation ?? order.deliveryInfos.location, points?.at(-1), 'Customer', '#ADD8E6');
             if (this.courierPosition) this.updateCourier(this.courierPosition);
             this.courierMarker?.bringToFront();
             this.fitMap();
@@ -268,7 +269,7 @@ class OrderTracking extends HTMLElement {
         this.positionTimer = null;
         const status = this.shadowRoot.querySelector('.map-status');
         if (!id) {
-            status.textContent = 'PS7 n’a pas pu créer la livraison.';
+            status.textContent = 'PS7 could not create the delivery.';
             return;
         }
         let completed = false;
@@ -308,7 +309,7 @@ class OrderTracking extends HTMLElement {
             const response = await fetch(`/api/delivery/${encodeURIComponent(id)}/simulate`, { method: 'POST' });
             if (!response.ok) {
                 const error = await response.json().catch(() => null);
-                throw new Error(error?.error ?? 'Impossible de simuler la livraison.');
+                throw new Error(error?.error ?? 'Could not simulate delivery.');
             }
             this.setAttribute('demo', '');
             this.orderData = { ...this.orderData, deliveryStatus: 'PREPARING' };
@@ -393,7 +394,7 @@ class OrderTracking extends HTMLElement {
         const travelEstimate = hasSplit && timing?.deliveryStartedAt ? (arrival - plannedDeparture) / 60000 : travel;
         this.setText({
             'stage-status': detail,
-            'simulate-label': demo ? 'Simulation lancée' : 'Simuler la livraison',
+            'simulate-label': demo ? 'Simulation started' : SIMULATE_DELIVERY_LABEL,
             preparation: prep > 0 ? `Preparation · ${Math.ceil(prep)} min` : 'Preparation',
             travel: travelEstimate > 0 ? `Delivery · ${Math.ceil(travelEstimate)} min` : 'Delivery',
             sent: Number.isFinite(sent) ? `Sent at ${clock(sent)}` : 'Order sent',
