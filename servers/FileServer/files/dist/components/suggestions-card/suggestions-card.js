@@ -10,7 +10,7 @@ const suggestionsContent = `
             <span class="item-name"></span>
             <span class="item-detail"></span>
           </span>
-          <button class="add-btn" title="Ajouter au panier">+</button>
+          <button class="add-btn" title="Add to cart">+</button>
         </li>
       </template>
     </div>
