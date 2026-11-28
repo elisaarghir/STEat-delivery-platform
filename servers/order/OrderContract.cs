@@ -52,4 +52,11 @@ public interface IOrderContract
                ResponseFormat = WebMessageFormat.Json,
                BodyStyle = WebMessageBodyStyle.Bare)]
     Task<DeliveryOrder> FailOrder(string id, FailOrderRequest request);
+
+    [OperationContract]
+    [WebInvoke(Method = "POST",
+               UriTemplate = "orders/{id}/demo?readyAt={readyAt}",
+               ResponseFormat = WebMessageFormat.Json,
+               BodyStyle = WebMessageBodyStyle.Bare)]
+    Task<DeliveryOrder> RunDemoDelivery(string id, string readyAt);
 }

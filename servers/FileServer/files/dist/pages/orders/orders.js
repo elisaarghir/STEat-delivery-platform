@@ -31,8 +31,10 @@ async function loadOrders() {
             }
         }
         message.textContent = '';
-    } catch {
-        message.textContent = 'Unable to load orders. Please try reloading the page.';
+    } catch (error) {
+        currentList.replaceChildren();
+        pastList.replaceChildren();
+        message.textContent = error.message;
     }
     setTimeout(loadOrders, 5000);
 }

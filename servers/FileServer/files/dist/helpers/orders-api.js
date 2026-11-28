@@ -20,19 +20,16 @@ function compareOrdersByDateDesc(a, b) {
 }
 
 export async function getOrders() {
-    // Alice remains the demo user, without authentication.
-    const users = await request('/api/user/get');
-    const user = users.find(user => user.name === 'Alice');
-    if (!user) throw new Error('User Alice not found.');
-    const orders = await request(`/api/order/history/${encodeURIComponent(user.id)}`);
+    const userId = localStorage.getItem('userId');
+    if (!userId) throw new Error('Select a user in Profile to view your orders.');
+    const orders = await request(`/api/order/history/${encodeURIComponent(userId)}`);
     return orders
         .slice()
         .sort(compareOrdersByDateDesc)
-        .map((order, index, sorted) => ({
-            ...order,
-            orderNumber: sorted.length - index,
-            ps7Id: order.deliveryInfos.deliveryId
-        }));
+        .map((order, index, sorted) => {
+            const id = order.deliveryInfos.deliveryId;
+            return { ...order, orderNumber: sorted.length - index, ps7Id: id.startsWith('UNAVAILABLE-') ? null : id };
+        });
 }
 
 export async function getOrderById(id) {
