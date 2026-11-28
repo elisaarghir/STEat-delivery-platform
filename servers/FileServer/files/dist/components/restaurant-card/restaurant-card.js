@@ -18,7 +18,7 @@ const cardContent = `
       </div>
       <div class="row">
         <div class="group">
-        <span class="label">Price Tier</span>
+        <span class="label">Dish Price Range</span>
           <p class="priceRange"></p>
         </div>
         <div class="group">

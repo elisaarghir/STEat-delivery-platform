@@ -7,10 +7,10 @@ namespace DeliveryService.Shared;
 [DataContract]
 public class Address
 {
-    [DataMember(Name = "streetNumber", IsRequired = true)] public string StreetNumber { get; set; } = "";
-    [DataMember(Name = "streetName", IsRequired = true)] public string StreetName { get; set; } = "";
-    [DataMember(Name = "postalCode", IsRequired = true)] public string PostalCode { get; set; } = "";
-    [DataMember(Name = "city", IsRequired = true)] public string City { get; set; } = "";
+    [DataMember(Name = "streetNumber")] public string StreetNumber { get; set; } = "";
+    [DataMember(Name = "streetName")] public string StreetName { get; set; } = "";
+    [DataMember(Name = "postalCode")] public string PostalCode { get; set; } = "";
+    [DataMember(Name = "city")] public string City { get; set; } = "";
     [DataMember(Name = "latitude")][JsonPropertyName("latitude")] public double? Latitude { get; set; }
     [DataMember(Name = "longitude")][JsonPropertyName("longitude")] public double? Longitude { get; set; }
 
