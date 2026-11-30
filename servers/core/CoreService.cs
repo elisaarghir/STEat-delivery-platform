@@ -10,6 +10,7 @@ namespace DeliveryServer;
 public class DeliveryService : IDeliveryService
 {
     private static readonly HttpClient Http = new();
+    private static readonly HttpClient DemoHttp = new() { Timeout = TimeSpan.FromMinutes(3) };
 
     private readonly Uri _quoteUrl;
     private readonly Uri _ordersUrl;
@@ -83,6 +84,35 @@ public class DeliveryService : IDeliveryService
             EstimatedDeliveryMinutes = quote.EstimatedDeliveryMinutes,
             RequestedDeliveryTime = quote.RequestedDeliveryTime
         });
+    }
+
+    public Task<DeliveryOrder> GetDelivery(string id) =>
+        ForwardToOrdersAsync(Http, HttpMethod.Get, $"orders/{Uri.EscapeDataString(id)}");
+
+    public Task<DeliveryOrder> RunDemoDelivery(string id, string readyAt) =>
+        ForwardToOrdersAsync(DemoHttp, HttpMethod.Post,
+            $"orders/{Uri.EscapeDataString(id)}/demo?readyAt={Uri.EscapeDataString(readyAt ?? "")}");
+
+    private async Task<DeliveryOrder> ForwardToOrdersAsync(HttpClient http, HttpMethod method, string path)
+    {
+        HttpResponseMessage response;
+        try
+        {
+            response = await http.SendAsync(new HttpRequestMessage(method, new Uri(_ordersUrl, path)));
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            throw new WebFaultException<string>("The PS7 Order service is unreachable.", System.Net.HttpStatusCode.BadGateway);
+        }
+
+        using (response)
+        {
+            if (!response.IsSuccessStatusCode)
+                throw new WebFaultException<string>((await response.Content.ReadAsStringAsync()).Trim('"'), response.StatusCode);
+
+            await using var reply = await response.Content.ReadAsStreamAsync();
+            return (DeliveryOrder)new DataContractJsonSerializer(typeof(DeliveryOrder)).ReadObject(reply)!;
+        }
     }
 
     private static Uri GetUrl(IConfiguration configuration, string key) =>
