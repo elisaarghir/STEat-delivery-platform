@@ -1,3 +1,5 @@
+import { getQuote } from '../../helpers/ps7-api.js?v=2';
+
 const checkoutContent = `
   <template>
     <link rel="stylesheet" href="/components/checkout-card/checkout-card.css?v=4">
@@ -191,7 +193,7 @@ class CheckoutCard extends HTMLElement {
       await this.postLocation(this.#orderId, place);
       const [times, price] = await Promise.all([
         this.getDeliveryTimes(this.#orderId),
-        this.getDeliveryPrice(this.#orderId)
+        this.getDeliveryPrice(place)
       ]);
       this.#selectedPlace = place;
       this.#selectedTime = null;
@@ -479,13 +481,24 @@ class CheckoutCard extends HTMLElement {
     return body;
   }
 
-  async getDeliveryPrice(orderId) {
-    const response = await fetch(`/api/delivery/${orderId}/price`);
-    const body = await response.json().catch(() => null);
+  async getDeliveryPrice(place) {
+    const response = await fetch("/api/catalog/get");
+    const restaurants = await response.json().catch(() => null);
     if (!response.ok) {
-      throw new Error(body?.error ?? body?.message ?? `Request failed (${response.status})`);
+      throw new Error(restaurants?.error ?? `Request failed (${response.status})`);
     }
-    return body;
+    const restaurant = restaurants.find((r) => r.id === this.#restaurant.id);
+    if (!restaurant) throw new Error("The restaurant was not found.");
+    const items = [...this.#items.values()]
+      .filter(({ dish }) => dish)
+      .map(({ dish, quantity }) => ({ name: dish.name, quantity }));
+    const quote = await getQuote(restaurant.location, place, items);
+    const dishesTotal = this.total;
+    return {
+      dishesTotal,
+      deliveryPrice: quote.price,
+      total: Math.round((dishesTotal + quote.price) * 100) / 100
+    };
   }
 
   async #handleConfirmOrder() {
