@@ -10,7 +10,11 @@
 
 ## Contents
 
+**Backend**
+
 1. [Architecture](#1-architecture)
+   - [Services](#services)
+   - [Communication mechanisms (design choices)](#communication-mechanisms-design-choices)
 2. [Delivery persons](#2-delivery-persons)
 3. [Quotes](#3-quotes)
    - [Price](#price)
@@ -20,14 +24,24 @@
 6. [Multiple deliveries](#6-multiple-deliveries)
 7. [Cache](#7-cache)
 8. [Persistence and exceptional cases](#8-persistence-and-exceptional-cases)
+
+**Frontend**
+
 9. [Front end](#9-front-end)
-10. [Running locally](#running-locally)
+   - [Pages](#pages)
+   - [File architecture](#file-architecture)
+   - [Components](#components)
+   - [Design choices](#design-choices)
+
+[Running locally](#running-locally)
 
 ---
 
+# Backend
+
 ## 1. Architecture
 
-### Web services
+### Services
 
 | Service | Port | Responsibility |
 |---------|------|----------------|
@@ -43,7 +57,7 @@
 | FileServer | 8081 | serves the front end |
 | ActiveMQ | 61616 | events (new jobs, job accepted / taken, delivered, positions) |
 
-### Communication mechanisms
+### Communication mechanisms (design choices)
 
 - **REST (CoreWCF WebHttp, JSON) for every request that needs an answer** (quote, accept, details, CRUD,
   position update) - it is simple, synchronous and easy to call from any client.
@@ -174,6 +188,8 @@ price = max(2.00, 1.00 + 0.70 x walk km + 0.50 x bike km + 0.15 x (items - 1))
 
 ---
 
+# Frontend
+
 ## 9. Front end
 
 ### Pages
@@ -200,7 +216,19 @@ The front end is in `servers/FileServer/files`:
   - `components/`: one folder per web component (`header`, `restaurant-card`, `dish-card`, `dish-card-menu`, `cart-card`, `suggestions-card`, `checkout-card`, `order-card`, `order-tracking`), each with its JS and CSS
   - `helpers/`: shared scripts without display (`orders-api.js`, `ps7-api.js`, `suggestions-api.js`, `notice.js`)
 
-Our choices:
+### Components
+
+- `header`: the navigation bar, on every page
+- `restaurant-card`: one restaurant in the list of the home page
+- `dish-card-menu`: the list of dishes of a restaurant, in Menu
+- `dish-card`: one dish, in Menu and Checkout
+- `cart-card`: the cart, in Menu and Checkout
+- `suggestions-card`: the AI recommendations, in Menu
+- `checkout-card`: the order steps (delivery point, price, time, validation, payment), in Checkout
+- `order-card`: one order, in Orders and inside `order-tracking`
+- `order-tracking`: the timeline, the delivery information and the live map, in Tracking
+
+### Design choices
 
 - **One folder per page, with its HTML, CSS and JS** - everything needed to display a page is in one place,
   and a page can change without touching the others.
