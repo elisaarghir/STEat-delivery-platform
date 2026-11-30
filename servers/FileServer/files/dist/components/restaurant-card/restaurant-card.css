@@ -1,6 +1,6 @@
 :host {
     --yellow: #FFD60A;
-    --red: #FF3B30;
+
     --pink: #FF69B4;
     --light-blue: #ADD8E6;
 
@@ -84,6 +84,7 @@
         border: 2px solid;
         box-shadow: 2px 2px 0px black;
     }
+
 
     .menu {
         cursor: pointer;

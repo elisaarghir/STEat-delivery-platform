@@ -2,7 +2,8 @@ import { getQuote } from '../../helpers/ps7-api.js?v=2';
 
 const checkoutContent = `
   <template>
-    <link rel="stylesheet" href="/components/checkout-card/checkout-card.css?v=4">
+    <link rel="stylesheet" href="/components/checkout-card/checkout-card.css?v=5">
+    <link rel="stylesheet" href="/helpers/discount-visuals.css">
     <div class="checkout-card">
       <h2>Checkout</h2>
 
@@ -351,13 +352,17 @@ class CheckoutCard extends HTMLElement {
       itemEl.querySelector(".item-name").textContent = dish.name ?? "Dish";
       itemEl.querySelector(".item-qty").textContent = `x ${quantity}`;
       const itemTotalCost = ((dish.cost ?? 0) * quantity);
-      itemEl.querySelector(".item-price").textContent = `${itemTotalCost} €`;
+      itemEl.querySelector(".item-price").replaceChildren(
+        window.discountVisual.createPriceDisplay(itemTotalCost, dish.restaurantId),
+      );
       ul.appendChild(itemEl);
     }
 
     const totalEl = this.shadowRoot.querySelector(".total");
     const timeEl = this.shadowRoot.querySelector(".time");
-    if (totalEl) totalEl.textContent = `${this.total} €`;
+    if (totalEl) {
+      totalEl.replaceChildren(window.discountVisual.createTotalPriceDisplay(Array.from(this.#items.values())));
+    }
     if (timeEl) timeEl.textContent = `${this.time} min`;
   }
 
@@ -492,8 +497,11 @@ class CheckoutCard extends HTMLElement {
     const items = [...this.#items.values()]
       .filter(({ dish }) => dish)
       .map(({ dish, quantity }) => ({ name: dish.name, quantity }));
-    const quote = await getQuote(restaurant.location, place, items);
-    const dishesTotal = this.total;
+    const [quote, order] = await Promise.all([
+      getQuote(restaurant.location, place, items),
+      fetch(`/api/order/${this.#orderId}/get`).then((r) => r.ok ? r.json() : null)
+    ]);
+    const dishesTotal = order?.totalPrice ?? this.total;
     return {
       dishesTotal,
       deliveryPrice: quote.price,

@@ -1,3 +1,5 @@
+//default staff user to fake a discount
+const staffId = window.discountVisual.staffId;
 function getPriceRange(dishes) {
   const prices = (Array.isArray(dishes) ? dishes : [])
     .map((dish) => {
@@ -19,6 +21,12 @@ function getPriceRange(dishes) {
 
 const userID = localStorage.getItem("userId");
 
+if (!userID) {
+  localStorage.setItem("userId", "ae435a56-91a6-5190-af73-e38aec0a6b6d");
+  window.location.reload();
+  userID = localStorage.getItem("userId");
+}
+
 async function getUser(id) {
   const response = await fetch(`/api/user/${id}/get`);
   if (!response.ok) {
@@ -39,6 +47,38 @@ async function getRestaurants() {
   return data;
 }
 
+
+const discount = window.discountVisual.discount;
+async function postDiscount() {
+  const response = await fetch("/api/catalog/discount", {
+    method: "POST",
+    headers: {
+      "X-User-Id": staffId,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(discount),
+  });
+
+  if (!response.ok) {
+    throw new Error("Failed to post discount");
+  }
+}
+
+const loyaltyDiscount = { amount: 20, nbPreviousOrder: 3 };
+async function postLoyaltyDiscount() {
+  const response = await fetch("/api/catalog/loyalty-discount", {
+    method: "POST",
+    headers: {
+      "X-User-Id": staffId,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(loyaltyDiscount),
+  });
+
+  if (!response.ok) {
+    throw new Error("Failed to post loyalty discount");
+  }
+}
 
 async function getDeliveryDurationMinutes(origin, destination) {
   const response = await fetch('/ps7/itinerary/itinerary', {
@@ -145,4 +185,10 @@ nameFilter.addEventListener("input", applyFilters);
 filters.addEventListener("reset", () => setTimeout(applyFilters));
 filters.addEventListener("submit", (event) => event.preventDefault());
 
+try {
+  await postDiscount();
+  await postLoyaltyDiscount()
+} catch (error) {
+  console.error(error);
+}
 start();
