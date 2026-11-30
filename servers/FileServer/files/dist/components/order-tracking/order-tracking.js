@@ -1,5 +1,6 @@
-import { statusLabels, getOrderById } from '../../helpers/orders-api.js';
+import { stageLabels, deliveryStage, getOrderById } from '../../helpers/orders-api.js?v=2';
 import { getDelivery, getTracking, getRoute } from '../../helpers/ps7-api.js';
+import { warnCourierAccepted } from '../../helpers/notice.js?v=2';
 
 const ps7Statuses = { ACCEPTED: 'IN_PROGRESS', DELIVERED: 'SUCCESS', FAILED: 'FAILED' };
 const SIMULATE_DELIVERY_LABEL = 'Simulate delivery';
@@ -282,6 +283,9 @@ class OrderTracking extends HTMLElement {
             const delivery = await getDelivery(id);
             if (!this.isConnected) return;
             this.delivery = delivery;
+            if (deliveryStage(order.deliveryStatus, delivery.status) === 'COURIER_ACCEPTED') {
+                warnCourierAccepted(id, 'A courier accepted your delivery and is on the way.');
+            }
             if (order.deliveryStatus === 'PREPARING') this.setAttribute('demo', '');
             this.renderTimeline(order);
             const tracking = delivery.followId ? await getTracking(delivery.followId) : null;
@@ -381,7 +385,8 @@ class OrderTracking extends HTMLElement {
         timeline.style.setProperty('--progress', `${progress}%`);
         const bar = root.querySelector('.bar');
         bar.setAttribute('aria-valuenow', Math.floor(progress));
-        let detail = statusLabels[status] ?? 'Unknown status';
+        const stage = demo ? status : deliveryStage(waiting ? 'IN_PROGRESS' : orderStatus, this.delivery?.status);
+        let detail = stageLabels[stage] ?? stageLabels[status] ?? 'Unknown status';
         if (failed && Number.isFinite(failure)) detail += ` at ${clock(failure)}`;
         else if (!demo && Number.isFinite(stageRemaining) && active) {
             detail += stageRemaining > 0 ? ` · about ${remaining(stageRemaining)} remaining`
