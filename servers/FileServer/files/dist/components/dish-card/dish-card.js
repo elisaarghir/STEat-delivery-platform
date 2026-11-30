@@ -1,6 +1,7 @@
 const cardContent = `
   <template>
   <link rel="stylesheet" href="/components/dish-card/dish-card.css">
+    <link rel="stylesheet" href="/helpers/discount-visuals.css">
     <div class="card">
 
       <div class="col">
@@ -43,7 +44,7 @@ const cardContent = `
 
 class DishCard extends HTMLElement {
   static get observedAttributes() {
-    return ["name", "description", "category", "preparationTime", "cost"];
+    return ["name", "description", "category", "preparationTime", "cost", "restaurantid"];
   }
 
   #quantity = 0;
@@ -87,8 +88,26 @@ class DishCard extends HTMLElement {
   }
 
   #render(attr, value) {
+    if (attr === "restaurantid") {
+      const cost = this.getAttribute("cost");
+      const costEl = this.shadowRoot?.querySelector(".cost");
+      if (costEl) {
+        costEl.replaceChildren(window.discountVisual.createPriceDisplay(cost, value));
+      }
+      return;
+    }
+
     const el = this.shadowRoot?.querySelector(`.${attr}`);
-    if (el) el.textContent = value ?? "";
+    if (!el) return;
+
+    if (attr === "cost") {
+      el.replaceChildren(
+        window.discountVisual.createPriceDisplay(value, this.getAttribute("restaurantid")),
+      );
+      return;
+    }
+
+    el.textContent = value ?? "";
   }
 }
 

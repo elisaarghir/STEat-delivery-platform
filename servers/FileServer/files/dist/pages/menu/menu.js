@@ -18,6 +18,7 @@ if (!restaurant || String(restaurant.id) !== restaurantID) {
     const dish = { ...menuDish, restaurantId: restaurant.id, restaurantName: restaurant.name };
     const dishCard = document.createElement("dish-card-menu");
     dishCard.setAttribute("name", dish.name);
+    dishCard.setAttribute("restaurantid", dish.restaurantId);
     dishCard.setAttribute("cost", dish.cost + " €");
     dishCard.setAttribute("description", dish.description);
     dishCard.setAttribute("preparationTime", dish.preparationTime + " MIN");

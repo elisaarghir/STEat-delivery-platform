@@ -36,6 +36,7 @@ function renderItems() {
 
     const dishCard = document.createElement("dish-card");
     dishCard.setAttribute("name", dish.name ?? "");
+    dishCard.setAttribute("restaurantid", dish.restaurantId ?? "");
     dishCard.setAttribute("cost", `${dish.cost ?? ""} €`);
     dishCard.setAttribute("description", dish.description ?? "");
     dishCard.setAttribute("preparationTime", `${dish.preparationTime ?? ""} Min`);

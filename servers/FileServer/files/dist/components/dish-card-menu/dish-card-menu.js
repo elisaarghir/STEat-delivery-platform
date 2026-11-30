@@ -1,6 +1,7 @@
 const cardContent = `
   <template>
     <link rel="stylesheet" href="/components/dish-card-menu/dish-card-menu.css">
+    <link rel="stylesheet" href="/helpers/discount-visuals.css">
     <div class="card">
       <div class="title">
         <h2 class="name"></h2>
@@ -58,6 +59,7 @@ class DishCardMenu extends HTMLElement {
       "preparationTime",
       "cost",
       "quantity",
+      "restaurantid",
     ];
   }
 
@@ -122,11 +124,6 @@ class DishCardMenu extends HTMLElement {
     }
   }
 
-  #formatPrice(amount) {
-    if (amount == null || isNaN(amount)) return "0 €";
-    if (Number.isInteger(amount)) return `${amount} €`;
-    return `${amount.toFixed(2)} €`;
-  }
 
   #parseCostNumber(rawCost) {
     if (typeof rawCost === "number") return rawCost;
@@ -153,7 +150,9 @@ class DishCardMenu extends HTMLElement {
 
     const costBox = this.shadowRoot.querySelector(".box.cost");
     if (costBox) {
-      costBox.textContent = this.#formatPrice(this.#parsedCost);
+      costBox.replaceChildren(
+        window.discountVisual.createPriceDisplay(this.#parsedCost, this.getAttribute("restaurantid")),
+      );
     }
 
     const prepBox = this.shadowRoot.querySelector(".box.prep-time");
@@ -187,12 +186,18 @@ class DishCardMenu extends HTMLElement {
     const unitCostSpan = this.shadowRoot.querySelector(".unit-cost");
     const totalCostSpan = this.shadowRoot.querySelector(".total-cost");
 
-    const formattedUnit = this.#formatPrice(this.#parsedCost);
     const totalAmount = this.#parsedCost * this.#quantity;
-    const formattedTotal = this.#formatPrice(totalAmount);
 
-    if (unitCostSpan) unitCostSpan.textContent = formattedUnit;
-    if (totalCostSpan) totalCostSpan.textContent = formattedTotal;
+    if (unitCostSpan) {
+      unitCostSpan.replaceChildren(
+        window.discountVisual.createPriceDisplay(this.#parsedCost, this.getAttribute("restaurantid")),
+      );
+    }
+    if (totalCostSpan) {
+      totalCostSpan.replaceChildren(
+        window.discountVisual.createPriceDisplay(totalAmount, this.getAttribute("restaurantid")),
+      );
+    }
     if (qtyDisplay) qtyDisplay.textContent = this.#quantity;
 
     if (this.#quantity > 0) {

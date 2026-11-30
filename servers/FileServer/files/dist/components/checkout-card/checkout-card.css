@@ -180,6 +180,8 @@ ul,
 }
 
 .item-price {
+    display: flex;
+    justify-content: flex-end;
     font-family: var(--font-mono);
     font-weight: 700;
     font-size: 13px;
