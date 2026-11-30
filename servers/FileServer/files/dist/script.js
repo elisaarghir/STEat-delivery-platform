@@ -19,6 +19,12 @@ function getPriceRange(dishes) {
 
 const userID = localStorage.getItem("userId");
 
+if (!userID) {
+  localStorage.setItem("userId", "ae435a56-91a6-5190-af73-e38aec0a6b6d");
+  window.location.reload();
+  userID = localStorage.getItem("userId");
+}
+
 async function getUser(id) {
   const response = await fetch(`/api/user/${id}/get`);
   if (!response.ok) {
