@@ -138,6 +138,10 @@ class CartCard extends HTMLElement {
     }));
     return true;
   }
+  getItems() {
+    return Array.from(this.#items.values());
+  }
+
   getQuantity(dish) {
     return this.#items.get(dish.name)?.quantity ?? 0;
   }

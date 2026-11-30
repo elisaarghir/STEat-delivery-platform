@@ -247,6 +247,11 @@ ul,
     transition: transform 0.1s, box-shadow 0.1s;
 }
 
+.message:empty,
+.payment-message:empty {
+    display: none;
+}
+
 .confirm-btn:hover {
     transform: translate(2px, 2px);
     box-shadow: 1px 1px 0px black;

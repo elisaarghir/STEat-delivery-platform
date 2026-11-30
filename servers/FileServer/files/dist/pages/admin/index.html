@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Delivery Monitoring</title>
+        <link rel="stylesheet" href="./admin.css">
+        <script type="module" src="./admin.js"></script>
+    </head>
+    <body>
+        <nav class="admin-nav">
+            <div class="admin-nav-inner">
+                <span class="brand">SophiaTech Eats</span>
+                <span class="role">Admin</span>
+            </div>
+        </nav>
+        <main>
+            <h1 class="title">Delivery Monitoring</h1>
+
+            <section class="card status" role="status">
+                <span id="state" class="state">…</span>
+                <span id="status-text">Loading…</span>
+            </section>
+
+            <section class="stats">
+                <div class="card stat">
+                    <span class="label">Failure rate</span>
+                    <span class="value" id="rate">–</span>
+                </div>
+                <div class="card stat">
+                    <span class="label">Deliveries</span>
+                    <span class="value" id="deliveries">–</span>
+                </div>
+                <div class="card stat">
+                    <span class="label">Failed</span>
+                    <span class="value" id="failures">–</span>
+                </div>
+            </section>
+            <p class="rule" id="rule"></p>
+
+            <section class="card">
+                <div class="alerts-head">
+                    <h2>Alert history</h2>
+                    <button id="clear" type="button">Clear</button>
+                </div>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Time</th>
+                            <th>Type</th>
+                            <th>Delivery</th>
+                            <th>Details</th>
+                        </tr>
+                    </thead>
+                    <tbody id="alerts"></tbody>
+                </table>
+            </section>
+        </main>
+    </body>
+</html>

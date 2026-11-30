@@ -1,0 +1,120 @@
+:host {
+    --yellow: #FFD60A;
+    --red: #FF3B30;
+    --pink: #FF69B4;
+    --light-blue: #ADD8E6;
+    --grey: #555;
+    --white: #ffffff;
+    --ink: #000000;
+
+    --font-body: 'Space Grotesk', -apple-system, sans-serif;
+    --font-mono: "Space Mono", ui-monospace, "Courier New", monospace;
+    --font-display: 'Epilogue', sans-serif;
+
+    display: block;
+    font-family: var(--font-body);
+
+    .suggestions {
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+        background: white;
+        border: 4px solid black;
+        border-radius: 6px;
+        padding: 20px;
+        box-shadow: 3px 3px 0px black;
+    }
+
+    h2 {
+        margin: 0;
+        font-family: var(--font-display);
+        font-weight: 900;
+        font-size: 1.4rem;
+        letter-spacing: -0.5px;
+        text-transform: uppercase;
+        background-color: var(--yellow);
+        color: black;
+        border-radius: 6px;
+        padding: 10px 30px;
+        border: 2px solid black;
+        box-shadow: 3px 3px 0px black;
+        width: fit-content;
+        transform: rotate(1deg);
+    }
+
+    ul,
+    .items {
+        list-style: none;
+        padding: 6px;
+        margin: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .items li {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        background: var(--white);
+        color: var(--ink);
+        padding: 8px 12px 8px 16px;
+        border: 2px solid black;
+        box-shadow: 2px 2px 0px black;
+        gap: 10px;
+    }
+
+    .item-info {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+
+    .item-name {
+        font: 900 14px var(--font-body);
+        text-transform: uppercase;
+    }
+
+    .item-detail {
+        font: 700 9px var(--font-mono);
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        color: var(--grey);
+    }
+
+    .add-btn {
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        width: 26px;
+        height: 26px;
+        font-family: var(--font-display);
+        font-weight: 900;
+        font-size: 14px;
+        background: var(--light-blue);
+        color: black;
+        border: 2px solid black;
+        border-radius: 4px;
+        box-shadow: 2px 2px 0px black;
+        transition: transform 0.1s, box-shadow 0.1s, background-color 0.1s;
+        padding: 0;
+        user-select: none;
+    }
+
+    .add-btn:hover {
+        transform: translate(1px, 1px);
+        box-shadow: 1px 1px 0px black;
+        background-color: var(--yellow);
+    }
+
+    .add-btn:active {
+        transform: translate(2px, 2px);
+        box-shadow: 0px 0px 0px black;
+    }
+}
+
+:host([hidden]) {
+    display: none;
+}

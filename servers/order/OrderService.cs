@@ -1,6 +1,7 @@
 using CoreWCF;
 using CoreWCF.Web;
 using DeliveryService.Shared;
+using System.Globalization;
 using System.Net;
 
 namespace OrderServer;
@@ -14,6 +15,7 @@ public class OrderService : IOrderContract
     private readonly ItineraryClient _itinerary;
     private readonly ILogger<OrderService> _logger;
     private readonly int _maxOrdersPerCourier;
+    private const int SimulatedDeliverySeconds = 5;
 
     public OrderService(OrderPublisher publisher, CourierClient couriers, TrackingClient tracking, ItineraryClient itinerary,
                         IConfiguration config, ILogger<OrderService> logger)
@@ -168,7 +170,55 @@ public class OrderService : IOrderContract
             throw Fail(HttpStatusCode.Conflict, details.Reason);
         }
 
-        await _couriers.AssignOrderAsync(courierId, current.Id);
+        return await StartTrackingAsync(guid, current.Id, courierId);
+    }
+
+    public async Task<DeliveryOrder> RunDemoDelivery(string id, string readyAt)
+    {
+        if (!DateTimeOffset.TryParse(readyAt, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var pickupAt)
+            || pickupAt > DateTimeOffset.UtcNow.AddMinutes(1))
+        {
+            throw Fail(HttpStatusCode.BadRequest, "The demo needs a valid preparation end time.");
+        }
+
+        Guid guid = ParseId(id);
+        var job = GetOrder(id);
+        if (job.Status != OrderStatus.Pending)
+        {
+            throw Fail(HttpStatusCode.Conflict, "Select a pending delivery for the demo.");
+        }
+
+        var courier = new DemoCourier(_couriers, _tracking);
+        var route = await _itinerary.GetRouteAsync(job.RestaurantLocation!, job.UserLocation!);
+        var positions = DemoCourier.GetPositions(route);
+        if (positions.Count < 2)
+        {
+            throw Fail(HttpStatusCode.BadGateway, "The demo needs a valid delivery route.");
+        }
+
+        string courierId = await courier.GetCourierIdAsync();
+        TimeSpan preparationRemaining = pickupAt - DateTimeOffset.UtcNow;
+        if (preparationRemaining > TimeSpan.Zero)
+        {
+            await Task.Delay(preparationRemaining);
+        }
+        var order = await StartTrackingAsync(guid, job.Id, courierId);
+        try
+        {
+            await courier.FollowRouteAsync(order.FollowId!, positions, SimulatedDeliverySeconds);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "The demo delivery {Id} failed.", id);
+            await FailOrder(id, new FailOrderRequest { Reason = FailureReason.DeliveryPointUnreachable });
+            throw;
+        }
+        return await DeliverOrder(id);
+    }
+
+    private async Task<DeliveryOrder> StartTrackingAsync(Guid guid, string orderId, string courierId)
+    {
+        await _couriers.AssignOrderAsync(courierId, orderId);
 
         DeliveryOrder order;
         try
@@ -177,7 +227,7 @@ public class OrderService : IOrderContract
         }
         catch
         {
-            await ReleaseCourierAsync(courierId, current.Id);
+            await ReleaseCourierAsync(courierId, orderId);
             throw;
         }
 

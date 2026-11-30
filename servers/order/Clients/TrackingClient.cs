@@ -13,6 +13,9 @@ public class TrackingClient : JsonServiceClient
         return PostAsync<DeliveryTracking>("tracking", new StartTrackingRequest { OrderId = orderId });
     }
 
+    public Task<DeliveryTracking> UpdatePositionAsync(string followId, Position position) =>
+        PostAsync<DeliveryTracking>($"tracking/{followId}/position/update", position);
+
     public Task<DeliveryTracking> CompleteTrackingAsync(string followId)
     {
         return PostAsync<DeliveryTracking>($"tracking/{followId}/complete");
