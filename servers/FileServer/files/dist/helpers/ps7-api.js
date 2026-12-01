@@ -1,7 +1,7 @@
 const services = {
-    orders: '/ps7/orders',
-    tracking: '/ps7/tracking',
-    itinerary: '/ps7/itinerary/itinerary'
+    orders: `${API_URL}/ps7/orders`,
+    tracking: `${API_URL}/ps7/tracking`,
+    itinerary: `${API_URL}/ps7/itinerary/itinerary`
 };
 
 async function request(url, options) {
@@ -21,7 +21,7 @@ function toPs7Address(location) {
     };
 }
 
-export const getQuote = (restaurantLocation, deliveryLocation, items) => request('/ps7/delivery/request', {
+export const getQuote = (restaurantLocation, deliveryLocation, items) => request(`${API_URL}/ps7/delivery/request`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({

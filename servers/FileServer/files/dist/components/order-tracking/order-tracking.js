@@ -329,7 +329,7 @@ class OrderTracking extends HTMLElement {
         this.setText({ 'simulation-message': '' });
         try {
             const id = this.orderData.ps7Id;
-            const response = await fetch(`/api/delivery/${encodeURIComponent(id)}/simulate`, { method: 'POST' });
+            const response = await fetch(`${API_URL}/api/delivery/${encodeURIComponent(id)}/simulate`, { method: 'POST' });
             if (!response.ok) {
                 const error = await response.json().catch(() => null);
                 throw new Error(error?.error ?? 'Could not simulate delivery.');

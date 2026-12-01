@@ -2,7 +2,7 @@ const loginView = document.getElementById("login-view");
 const profileView = document.getElementById("profile-view");
 
 async function getAllUser() {
-  const response = await fetch(`/api/user/get`);
+  const response = await fetch(`${API_URL}/api/user/get`);
   if (!response.ok) {
     throw new Error("Failed to fetch restaurants");
   }
@@ -12,7 +12,7 @@ async function getAllUser() {
 }
 
 async function getUser(id) {
-  const response = await fetch(`/api/user/${id}/get`);
+  const response = await fetch(`${API_URL}/api/user/${id}/get`);
   if (!response.ok) {
     throw new Error("Failed to fetch restaurants");
   }
@@ -33,7 +33,7 @@ function showProfile() {
 
 async function getUserData() {
   const userId = localStorage.getItem("userId");
-  const response = await fetch(`/api/user/${userId}/get`);
+  const response = await fetch(`${API_URL}/api/user/${userId}/get`);
   if (!response.ok) {
     throw new Error("Failed to fetch user data");
   }
