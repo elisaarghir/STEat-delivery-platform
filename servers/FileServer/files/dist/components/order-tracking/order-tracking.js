@@ -9,7 +9,7 @@ const template = document.createElement('template');
 template.innerHTML = `
     <link rel="stylesheet" href="/components/order-card/order-card.css">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
-    <link rel="stylesheet" href="/components/order-tracking/order-tracking.css">
+    <link rel="stylesheet" href="/components/order-tracking/order-tracking.css?v=4">
     <section class="card summary">
         <span class="label">Restaurant</span>
         <h2 class="restaurant"></h2>
@@ -36,10 +36,12 @@ template.innerHTML = `
         <p class="duration"></p>
         <p class="simulation-message" role="status"></p>
     </section>
-    <section class="card resolution-card" aria-labelledby="resolution-title" hidden>
-        <h2 id="resolution-title" class="section-title">Resolution</h2>
-        <slot name="resolution"></slot>
-    </section>
+    <template id="resolution-template">
+        <section class="card" aria-labelledby="resolution-title">
+            <h2 id="resolution-title" class="section-title">Resolution</h2>
+            <slot name="resolution"></slot>
+        </section>
+    </template>
     <section class="card">
         <h2 class="section-title">Delivery</h2>
         <div class="delivery">
@@ -57,12 +59,19 @@ template.innerHTML = `
 class OrderTracking extends HTMLElement {
     constructor() {
         super();
-        this.attachShadow({ mode: 'open' }).append(template.content.cloneNode(true));
+        const root = this.attachShadow({ mode: 'open' });
+        root.append(template.content.cloneNode(true));
+        this.resolutionTemplate = root.querySelector('#resolution-template');
+        this.resolutionCard = this.resolutionTemplate.content.firstElementChild;
         this.bindSimulationSlider();
     }
 
     set resolutionVisible(visible) {
-        this.shadowRoot.querySelector('.resolution-card').hidden = !visible;
+        if (visible && this.resolutionCard.parentNode !== this.shadowRoot) {
+            this.resolutionTemplate.after(this.resolutionCard);
+        } else if (!visible) {
+            this.resolutionCard.remove();
+        }
         this.toggleAttribute('has-resolution', visible);
     }
 
