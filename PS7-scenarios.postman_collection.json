@@ -1,0 +1,4766 @@
+{
+  "info": {
+    "_postman_id": "6a0361e2-08ff-4e47-87b9-53dd89017b99",
+    "name": "PS7 Delivery Service - scenarios",
+    "description": "Scenarios and test cases for the PS7 servers, following the README.\n\nStart the servers, ActiveMQ and the Gateway, then run the whole collection (Run collection) or one folder. Every scenario creates its own quotes, jobs and couriers, and finishes them at the end, so it works whatever data is already saved and can be run again.\n\nPublic routes go through the Gateway ({{ps7}} = http://localhost:8080/ps7). Quote, Pricing and Cache are internal servers, called on their own ports. Routes and itineraries use OpenRouteService and JCDecaux, so an internet connection is needed.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. Main flow: quote, job, courier, tracking, delivered",
+      "description": "README 3 and 4. The client asks Core for a quote, accepts it, a courier takes the job, sends positions and delivers. Every request creates its own data, so the scenario works whatever is already saved.",
+      "item": [
+        {
+          "name": "1.01 Ask Core for a quote",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/delivery/request",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [\n    {\n      \"name\": \"Falafel wrap\",\n      \"quantity\": 2\n    },\n    {\n      \"name\": \"Lemonade\",\n      \"quantity\": 1\n    }\n  ],\n  \"restaurantAddress\": {\n    \"streetNumber\": \"1\",\n    \"streetName\": \"Place Bellecour\",\n    \"postalCode\": \"69002\",\n    \"city\": \"Lyon\",\n    \"latitude\": 45.7578,\n    \"longitude\": 4.832\n  },\n  \"userAddress\": {\n    \"streetNumber\": \"1\",\n    \"streetName\": \"Place de la Comédie\",\n    \"postalCode\": \"69001\",\n    \"city\": \"Lyon\",\n    \"latitude\": 45.7673,\n    \"longitude\": 4.8359\n  },\n  \"preparationTimeMinutes\": 15\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "const quote = pm.response.json();",
+                  "pm.collectionVariables.set(\"quoteId\", quote.id);",
+                  "",
+                  "pm.test(\"The quote has an id, a price, a distance and a time\", () => {",
+                  "    pm.expect(quote.id).to.be.a(\"string\").and.not.empty;",
+                  "    pm.expect(quote.price).to.be.at.least(2);",
+                  "    pm.expect(quote.currency).to.eql(\"EUR\");",
+                  "    pm.expect(quote.distanceMeters).to.be.above(0);",
+                  "    pm.expect(quote.estimatedDeliveryMinutes).to.be.at.least(15);",
+                  "});",
+                  "pm.test(\"The quote is valid for 10 minutes\", () => {",
+                  "    const minutes = (Date.parse(quote.validUntil) - Date.parse(quote.createdAt)) / 60000;",
+                  "    pm.expect(minutes).to.be.within(9.9, 10.1);",
+                  "});",
+                  "pm.collectionVariables.set(\"quotePrice\", quote.price);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.02 Read the quote in Quote",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{quote}}/quotes/{{quoteId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "pm.test(\"Same quote and same price\", () => {",
+                  "    const quote = pm.response.json();",
+                  "    pm.expect(quote.id).to.eql(pm.collectionVariables.get(\"quoteId\"));",
+                  "    pm.expect(quote.price).to.eql(Number(pm.collectionVariables.get(\"quotePrice\")));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.03 Accept the quote: the job is created",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{ps7}}/quotes/{{quoteId}}/accept"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "const job = pm.response.json();",
+                  "pm.test(\"The job is PENDING\", () => pm.expect(job.status).to.eql(\"PENDING\"));",
+                  "pm.collectionVariables.set(\"jobId\", job.id);",
+                  "",
+                  "pm.test(\"The job keeps the price of the quote\", () => pm.expect(job.price).to.eql(Number(pm.collectionVariables.get(\"quotePrice\"))));",
+                  "pm.test(\"No courier and no tracking yet\", () => {",
+                  "    pm.expect(job.courierId).to.not.be.ok;",
+                  "    pm.expect(job.followId).to.not.be.ok;",
+                  "});",
+                  "pm.test(\"The job has a deadline and the GPS positions\", () => {",
+                  "    pm.expect(Date.parse(job.deliverBy)).to.be.above(Date.now());",
+                  "    pm.expect(job.restaurantLocation.latitude).to.eql(45.7578);",
+                  "    pm.expect(job.userLocation.latitude).to.eql(45.7673);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.04 Couriers see the job in the PENDING list",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{ps7}}/orders?status=PENDING"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "const jobs = pm.response.json();",
+                  "pm.test(\"The new job is in the list\", () => pm.expect(jobs.map(j => j.id)).to.include(pm.collectionVariables.get(\"jobId\")));",
+                  "pm.test(\"Every job in the list is PENDING\", () => jobs.forEach(j => pm.expect(j.status).to.eql(\"PENDING\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.05 Create courier A",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/couriers",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman courier A\",\n  \"phone\": \"0600000000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "const courier = pm.response.json();",
+                  "pm.test(\"A new courier is not available yet\", () => pm.expect(courier.available).to.eql(false));",
+                  "pm.collectionVariables.set(\"courierId\", courier.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.06 Courier A becomes available",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/couriers/{{courierId}}/availability",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"available\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "pm.test(\"The courier is available\", () => pm.expect(pm.response.json().available).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.07 The courier asks for the details with his position",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{ps7}}/orders/{{jobId}}/details?courierId={{courierId}}&lat=45.7578&long=4.832"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "const details = pm.response.json();",
+                  "",
+                  "pm.test(\"He can accept, with the reason\", () => {",
+                  "    pm.expect(details.canAccept).to.eql(true);",
+                  "    pm.expect(details.reason).to.match(/arrive on time/);",
+                  "});",
+                  "pm.test(\"Routes and pickup time are given\", () => {",
+                  "    pm.expect(details.routeToClient.length).to.be.above(0);",
+                  "    pm.expect(details.minutesToRestaurant).to.be.at.least(0);",
+                  "    pm.expect(Date.parse(details.pickupAt)).to.be.below(Date.parse(details.order.deliverBy));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.08 The courier accepts the job",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/orders/{{jobId}}/accept",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courierId\": \"{{courierId}}\",\n  \"lat\": 45.7578,\n  \"long\": 4.832\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "const job = pm.response.json();",
+                  "pm.test(\"The job is ACCEPTED by this courier\", () => {",
+                  "    pm.expect(job.status).to.eql(\"ACCEPTED\");",
+                  "    pm.expect(job.courierId).to.eql(pm.collectionVariables.get(\"courierId\"));",
+                  "});",
+                  "pm.test(\"Tracking gave a Delivery Follow ID\", () => pm.expect(job.followId).to.be.a(\"string\").and.not.empty);",
+                  "pm.collectionVariables.set(\"followId\", job.followId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.09 The courier now carries the job",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{ps7}}/couriers/{{courierId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "pm.test(\"The job is in currentOrderIds\", () => pm.expect(pm.response.json().currentOrderIds).to.include(pm.collectionVariables.get(\"jobId\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.10 The tracking is IN_PROGRESS",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{ps7}}/tracking/{{followId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "const tracking = pm.response.json();",
+                  "pm.test(\"Tracking of this job, in progress\", () => {",
+                  "    pm.expect(tracking.orderId).to.eql(pm.collectionVariables.get(\"jobId\"));",
+                  "    pm.expect(tracking.status).to.eql(\"IN_PROGRESS\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.11 The courier sends a position",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/tracking/{{followId}}/position/update",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lat\": 45.761,\n  \"long\": 4.8335\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "pm.test(\"The position is saved\", () => pm.expect(pm.response.json().position).to.eql({ lat: 45.761, long: 4.8335 }));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.12 The courier sends a second position",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/tracking/{{followId}}/position/update",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lat\": 45.765,\n  \"long\": 4.835\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.13 The client reads the last position",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{ps7}}/tracking/{{followId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "pm.test(\"Only the last position is kept\", () => pm.expect(pm.response.json().position).to.eql({ lat: 45.765, long: 4.835 }));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.14 The client reads the job through Core",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{ps7}}/deliveries/{{jobId}}/get"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "pm.test(\"Core shows the job ACCEPTED with its follow id\", () => {",
+                  "    const job = pm.response.json();",
+                  "    pm.expect(job.status).to.eql(\"ACCEPTED\");",
+                  "    pm.expect(job.followId).to.eql(pm.collectionVariables.get(\"followId\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.15 The courier delivers",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{ps7}}/orders/{{jobId}}/deliver"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "const job = pm.response.json();",
+                  "pm.test(\"DELIVERED, with the delivery time\", () => {",
+                  "    pm.expect(job.status).to.eql(\"DELIVERED\");",
+                  "    pm.expect(Date.parse(job.deliveredAt)).to.be.within(Date.now() - 60000, Date.now() + 60000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.16 The tracking is COMPLETED",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{ps7}}/tracking/{{followId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "pm.test(\"COMPLETED, with the end time\", () => {",
+                  "    const tracking = pm.response.json();",
+                  "    pm.expect(tracking.status).to.eql(\"COMPLETED\");",
+                  "    pm.expect(tracking.completedAt).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.17 The courier is released",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{ps7}}/couriers/{{courierId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "pm.test(\"The job left currentOrderIds\", () => pm.expect(pm.response.json().currentOrderIds).to.not.include(pm.collectionVariables.get(\"jobId\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.18 Core shows the job DELIVERED",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{ps7}}/deliveries/{{jobId}}/get"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "pm.test(\"DELIVERED\", () => pm.expect(pm.response.json().status).to.eql(\"DELIVERED\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.19 Cleanup: delete the courier",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{ps7}}/couriers/{{courierId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.20 The deleted courier is gone",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{ps7}}/couriers/{{courierId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(404));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Failed delivery: the client is not found",
+      "description": "README 4. A delivery can end with fail. The tracking closes, the courier is released, and the job keeps the reason. A courier cannot be deleted while delivering.",
+      "item": [
+        {
+          "name": "2.01 Ask for a quote",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/delivery/request",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [\n    {\n      \"name\": \"Falafel wrap\",\n      \"quantity\": 2\n    },\n    {\n      \"name\": \"Lemonade\",\n      \"quantity\": 1\n    }\n  ],\n  \"restaurantAddress\": {\n    \"streetNumber\": \"1\",\n    \"streetName\": \"Place Bellecour\",\n    \"postalCode\": \"69002\",\n    \"city\": \"Lyon\",\n    \"latitude\": 45.7578,\n    \"longitude\": 4.832\n  },\n  \"userAddress\": {\n    \"streetNumber\": \"1\",\n    \"streetName\": \"Place de la Comédie\",\n    \"postalCode\": \"69001\",\n    \"city\": \"Lyon\",\n    \"latitude\": 45.7673,\n    \"longitude\": 4.8359\n  },\n  \"preparationTimeMinutes\": 15\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "const quote = pm.response.json();",
+                  "pm.collectionVariables.set(\"quoteId\", quote.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.02 Accept the quote",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{ps7}}/quotes/{{quoteId}}/accept"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "const job = pm.response.json();",
+                  "pm.test(\"The job is PENDING\", () => pm.expect(job.status).to.eql(\"PENDING\"));",
+                  "pm.collectionVariables.set(\"jobId\", job.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.03 Create courier B",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/couriers",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman courier B\",\n  \"phone\": \"0600000000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "const courier = pm.response.json();",
+                  "pm.test(\"A new courier is not available yet\", () => pm.expect(courier.available).to.eql(false));",
+                  "pm.collectionVariables.set(\"courierId\", courier.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.04 Courier B becomes available",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/couriers/{{courierId}}/availability",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"available\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "pm.test(\"The courier is available\", () => pm.expect(pm.response.json().available).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.05 The courier accepts",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/orders/{{jobId}}/accept",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courierId\": \"{{courierId}}\",\n  \"lat\": 45.7578,\n  \"long\": 4.832\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "const job = pm.response.json();",
+                  "pm.test(\"The job is ACCEPTED by this courier\", () => {",
+                  "    pm.expect(job.status).to.eql(\"ACCEPTED\");",
+                  "    pm.expect(job.courierId).to.eql(pm.collectionVariables.get(\"courierId\"));",
+                  "});",
+                  "pm.test(\"Tracking gave a Delivery Follow ID\", () => pm.expect(job.followId).to.be.a(\"string\").and.not.empty);",
+                  "pm.collectionVariables.set(\"followId\", job.followId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.06 A courier cannot be deleted while delivering",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{ps7}}/couriers/{{courierId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 409\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.07 The courier reports the client was not found",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/orders/{{jobId}}/fail",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"CLIENT_NOT_FOUND\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "const job = pm.response.json();",
+                  "pm.test(\"FAILED, with the reason and the time\", () => {",
+                  "    pm.expect(job.status).to.eql(\"FAILED\");",
+                  "    pm.expect(job.failureReason).to.eql(\"CLIENT_NOT_FOUND\");",
+                  "    pm.expect(job.failedAt).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.08 The tracking is COMPLETED",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{ps7}}/tracking/{{followId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "pm.test(\"COMPLETED\", () => pm.expect(pm.response.json().status).to.eql(\"COMPLETED\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.09 No position is accepted after the end",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/tracking/{{followId}}/position/update",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lat\": 45.76,\n  \"long\": 4.83\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 409\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.10 A failed job cannot be delivered",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{ps7}}/orders/{{jobId}}/deliver"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 409\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.11 The courier is released",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{ps7}}/couriers/{{courierId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "pm.test(\"No job left\", () => pm.expect(pm.response.json().currentOrderIds).to.not.include(pm.collectionVariables.get(\"jobId\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.12 Cleanup: the courier can now be deleted",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{ps7}}/couriers/{{courierId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. Two couriers want the same job",
+      "description": "README 4. The change PENDING -> ACCEPTED is checked under a lock in Order: the first courier gets the job, the second one gets 409 and nothing changes for him.",
+      "item": [
+        {
+          "name": "3.01 Ask for a quote",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/delivery/request",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [\n    {\n      \"name\": \"Falafel wrap\",\n      \"quantity\": 2\n    },\n    {\n      \"name\": \"Lemonade\",\n      \"quantity\": 1\n    }\n  ],\n  \"restaurantAddress\": {\n    \"streetNumber\": \"1\",\n    \"streetName\": \"Place Bellecour\",\n    \"postalCode\": \"69002\",\n    \"city\": \"Lyon\",\n    \"latitude\": 45.7578,\n    \"longitude\": 4.832\n  },\n  \"userAddress\": {\n    \"streetNumber\": \"1\",\n    \"streetName\": \"Place de la Comédie\",\n    \"postalCode\": \"69001\",\n    \"city\": \"Lyon\",\n    \"latitude\": 45.7673,\n    \"longitude\": 4.8359\n  },\n  \"preparationTimeMinutes\": 15\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "const quote = pm.response.json();",
+                  "pm.collectionVariables.set(\"quoteId\", quote.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.02 Accept the quote",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{ps7}}/quotes/{{quoteId}}/accept"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "const job = pm.response.json();",
+                  "pm.test(\"The job is PENDING\", () => pm.expect(job.status).to.eql(\"PENDING\"));",
+                  "pm.collectionVariables.set(\"jobId\", job.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.03 Create courier C",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/couriers",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman courier C\",\n  \"phone\": \"0600000000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "const courier = pm.response.json();",
+                  "pm.test(\"A new courier is not available yet\", () => pm.expect(courier.available).to.eql(false));",
+                  "pm.collectionVariables.set(\"courierId\", courier.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.04 Courier C becomes available",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/couriers/{{courierId}}/availability",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"available\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "pm.test(\"The courier is available\", () => pm.expect(pm.response.json().available).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.05 Create courier D",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/couriers",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman courier D\",\n  \"phone\": \"0600000000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "const courier = pm.response.json();",
+                  "pm.test(\"A new courier is not available yet\", () => pm.expect(courier.available).to.eql(false));",
+                  "pm.collectionVariables.set(\"courier2Id\", courier.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.06 Courier D becomes available",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/couriers/{{courier2Id}}/availability",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"available\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "pm.test(\"The courier is available\", () => pm.expect(pm.response.json().available).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.07 Courier C accepts first",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/orders/{{jobId}}/accept",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courierId\": \"{{courierId}}\",\n  \"lat\": 45.7578,\n  \"long\": 4.832\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "const job = pm.response.json();",
+                  "pm.test(\"The job is ACCEPTED by this courier\", () => {",
+                  "    pm.expect(job.status).to.eql(\"ACCEPTED\");",
+                  "    pm.expect(job.courierId).to.eql(pm.collectionVariables.get(\"courierId\"));",
+                  "});",
+                  "pm.test(\"Tracking gave a Delivery Follow ID\", () => pm.expect(job.followId).to.be.a(\"string\").and.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.08 Courier D accepts the same job: refused",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/orders/{{jobId}}/accept",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courierId\": \"{{courier2Id}}\",\n  \"lat\": 45.7578,\n  \"long\": 4.832\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 409\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(409));",
+                  "pm.test(\"The message says the job is already ACCEPTED\", () => pm.expect(pm.response.text()).to.match(/ACCEPTED/));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.09 The job still belongs to courier C",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{ps7}}/orders/{{jobId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "pm.test(\"courierId is C\", () => pm.expect(pm.response.json().courierId).to.eql(pm.collectionVariables.get(\"courierId\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.10 Courier D got nothing",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{ps7}}/couriers/{{courier2Id}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "pm.test(\"No job for D\", () => pm.expect(pm.response.json().currentOrderIds).to.eql([]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.11 Courier C delivers",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{ps7}}/orders/{{jobId}}/deliver"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "pm.test(\"The job is DELIVERED\", () => pm.expect(pm.response.json().status).to.eql(\"DELIVERED\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.12 Cleanup: delete courier C",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{ps7}}/couriers/{{courierId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.13 Cleanup: delete courier D",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{ps7}}/couriers/{{courier2Id}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. Quote rules",
+      "description": "README 3. A requested delivery time becomes the deadline of the job, a quote is accepted only once, and invalid requests are refused. (An expired quote gives 410, but it needs 10 minutes of waiting.)",
+      "item": [
+        {
+          "name": "4.01 Quote with a requested delivery time",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/delivery/request",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [\n    {\n      \"name\": \"Falafel wrap\",\n      \"quantity\": 2\n    },\n    {\n      \"name\": \"Lemonade\",\n      \"quantity\": 1\n    }\n  ],\n  \"restaurantAddress\": {\n    \"streetNumber\": \"1\",\n    \"streetName\": \"Place Bellecour\",\n    \"postalCode\": \"69002\",\n    \"city\": \"Lyon\",\n    \"latitude\": 45.7578,\n    \"longitude\": 4.832\n  },\n  \"userAddress\": {\n    \"streetNumber\": \"1\",\n    \"streetName\": \"Place de la Comédie\",\n    \"postalCode\": \"69001\",\n    \"city\": \"Lyon\",\n    \"latitude\": 45.7673,\n    \"longitude\": 4.8359\n  },\n  \"preparationTimeMinutes\": 15,\n  \"requestedDeliveryTime\": \"{{deliverAt}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const deliverAt = new Date(Date.now() + 2 * 60 * 60 * 1000);",
+                  "deliverAt.setUTCSeconds(0, 0);",
+                  "pm.collectionVariables.set(\"deliverAt\", deliverAt.toISOString());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "const quote = pm.response.json();",
+                  "pm.collectionVariables.set(\"quoteId\", quote.id);",
+                  "pm.test(\"The quote keeps the requested time\", () => pm.expect(Date.parse(quote.requestedDeliveryTime)).to.eql(Date.parse(pm.collectionVariables.get(\"deliverAt\"))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.02 Accept it: the deadline is the requested time",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{ps7}}/quotes/{{quoteId}}/accept"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "const job = pm.response.json();",
+                  "pm.test(\"The job is PENDING\", () => pm.expect(job.status).to.eql(\"PENDING\"));",
+                  "pm.collectionVariables.set(\"jobId\", job.id);",
+                  "",
+                  "pm.test(\"deliverBy is the requested time\", () => pm.expect(Date.parse(job.deliverBy)).to.eql(Date.parse(pm.collectionVariables.get(\"deliverAt\"))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.03 Accept the same quote again: refused",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{ps7}}/quotes/{{quoteId}}/accept"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 409\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.04 Accept an unknown quote",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{ps7}}/quotes/unknown-quote/accept"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.05 Read an unknown quote",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{quote}}/quotes/unknown-quote"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.06 Requested time earlier than possible",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/delivery/request",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [\n    {\n      \"name\": \"Falafel wrap\",\n      \"quantity\": 2\n    },\n    {\n      \"name\": \"Lemonade\",\n      \"quantity\": 1\n    }\n  ],\n  \"restaurantAddress\": {\n    \"streetNumber\": \"1\",\n    \"streetName\": \"Place Bellecour\",\n    \"postalCode\": \"69002\",\n    \"city\": \"Lyon\",\n    \"latitude\": 45.7578,\n    \"longitude\": 4.832\n  },\n  \"userAddress\": {\n    \"streetNumber\": \"1\",\n    \"streetName\": \"Place de la Comédie\",\n    \"postalCode\": \"69001\",\n    \"city\": \"Lyon\",\n    \"latitude\": 45.7673,\n    \"longitude\": 4.8359\n  },\n  \"preparationTimeMinutes\": 15,\n  \"requestedDeliveryTime\": \"{{pastTime}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"pastTime\", new Date(Date.now() - 60 * 60 * 1000).toISOString());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 409\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(409));",
+                  "pm.test(\"The message gives the earliest time\", () => pm.expect(pm.response.text()).to.match(/cannot arrive before/));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.07 Requested time that is not a date",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/delivery/request",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [\n    {\n      \"name\": \"Falafel wrap\",\n      \"quantity\": 2\n    },\n    {\n      \"name\": \"Lemonade\",\n      \"quantity\": 1\n    }\n  ],\n  \"restaurantAddress\": {\n    \"streetNumber\": \"1\",\n    \"streetName\": \"Place Bellecour\",\n    \"postalCode\": \"69002\",\n    \"city\": \"Lyon\",\n    \"latitude\": 45.7578,\n    \"longitude\": 4.832\n  },\n  \"userAddress\": {\n    \"streetNumber\": \"1\",\n    \"streetName\": \"Place de la Comédie\",\n    \"postalCode\": \"69001\",\n    \"city\": \"Lyon\",\n    \"latitude\": 45.7673,\n    \"longitude\": 4.8359\n  },\n  \"preparationTimeMinutes\": 15,\n  \"requestedDeliveryTime\": \"tomorrow at noon\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.08 Empty cart",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/delivery/request",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [],\n  \"restaurantAddress\": {\n    \"streetNumber\": \"1\",\n    \"streetName\": \"Place Bellecour\",\n    \"postalCode\": \"69002\",\n    \"city\": \"Lyon\",\n    \"latitude\": 45.7578,\n    \"longitude\": 4.832\n  },\n  \"userAddress\": {\n    \"streetNumber\": \"1\",\n    \"streetName\": \"Place de la Comédie\",\n    \"postalCode\": \"69001\",\n    \"city\": \"Lyon\",\n    \"latitude\": 45.7673,\n    \"longitude\": 4.8359\n  },\n  \"preparationTimeMinutes\": 15\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.09 Item with quantity 0",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/delivery/request",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [\n    {\n      \"name\": \"Falafel wrap\",\n      \"quantity\": 0\n    }\n  ],\n  \"restaurantAddress\": {\n    \"streetNumber\": \"1\",\n    \"streetName\": \"Place Bellecour\",\n    \"postalCode\": \"69002\",\n    \"city\": \"Lyon\",\n    \"latitude\": 45.7578,\n    \"longitude\": 4.832\n  },\n  \"userAddress\": {\n    \"streetNumber\": \"1\",\n    \"streetName\": \"Place de la Comédie\",\n    \"postalCode\": \"69001\",\n    \"city\": \"Lyon\",\n    \"latitude\": 45.7673,\n    \"longitude\": 4.8359\n  },\n  \"preparationTimeMinutes\": 15\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.10 Address without a city",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/delivery/request",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [\n    {\n      \"name\": \"Falafel wrap\",\n      \"quantity\": 2\n    },\n    {\n      \"name\": \"Lemonade\",\n      \"quantity\": 1\n    }\n  ],\n  \"restaurantAddress\": {\n    \"streetNumber\": \"1\",\n    \"streetName\": \"Place Bellecour\",\n    \"postalCode\": \"69002\",\n    \"city\": \"Lyon\",\n    \"latitude\": 45.7578,\n    \"longitude\": 4.832\n  },\n  \"userAddress\": {\n    \"streetNumber\": \"1\",\n    \"streetName\": \"Place de la Comédie\",\n    \"postalCode\": \"69001\",\n    \"city\": \"\",\n    \"latitude\": 45.7673,\n    \"longitude\": 4.8359\n  },\n  \"preparationTimeMinutes\": 15\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.11 Negative preparation time",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/delivery/request",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [\n    {\n      \"name\": \"Falafel wrap\",\n      \"quantity\": 2\n    },\n    {\n      \"name\": \"Lemonade\",\n      \"quantity\": 1\n    }\n  ],\n  \"restaurantAddress\": {\n    \"streetNumber\": \"1\",\n    \"streetName\": \"Place Bellecour\",\n    \"postalCode\": \"69002\",\n    \"city\": \"Lyon\",\n    \"latitude\": 45.7578,\n    \"longitude\": 4.832\n  },\n  \"userAddress\": {\n    \"streetNumber\": \"1\",\n    \"streetName\": \"Place de la Comédie\",\n    \"postalCode\": \"69001\",\n    \"city\": \"Lyon\",\n    \"latitude\": 45.7673,\n    \"longitude\": 4.8359\n  },\n  \"preparationTimeMinutes\": -5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.12 Cleanup: Create courier E",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/couriers",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman courier E\",\n  \"phone\": \"0600000000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "const courier = pm.response.json();",
+                  "pm.test(\"A new courier is not available yet\", () => pm.expect(courier.available).to.eql(false));",
+                  "pm.collectionVariables.set(\"courierId\", courier.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.13 Cleanup: Courier E becomes available",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/couriers/{{courierId}}/availability",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"available\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "pm.test(\"The courier is available\", () => pm.expect(pm.response.json().available).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.14 Cleanup: the courier takes the job of 4.02",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/orders/{{jobId}}/accept",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courierId\": \"{{courierId}}\",\n  \"lat\": 45.7578,\n  \"long\": 4.832\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "const job = pm.response.json();",
+                  "pm.test(\"The job is ACCEPTED by this courier\", () => {",
+                  "    pm.expect(job.status).to.eql(\"ACCEPTED\");",
+                  "    pm.expect(job.courierId).to.eql(pm.collectionVariables.get(\"courierId\"));",
+                  "});",
+                  "pm.test(\"Tracking gave a Delivery Follow ID\", () => pm.expect(job.followId).to.be.a(\"string\").and.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.15 Cleanup: and delivers it",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{ps7}}/orders/{{jobId}}/deliver"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "pm.test(\"The job is DELIVERED\", () => pm.expect(pm.response.json().status).to.eql(\"DELIVERED\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.16 Cleanup: delete the courier",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{ps7}}/couriers/{{courierId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "5. Price rules (Pricing)",
+      "description": "README 3, Price. price = max(2.00, 1.00 + 0.70 x walk km + 0.50 x bike km + 0.15 x (items - 1)), x 1.20 when only one courier is available. The values come from pricing/appsettings.json.",
+      "item": [
+        {
+          "name": "5.01 Walk 500 m + bike 2 km, 3 items, 2 couriers",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{pricing}}/pricing/calculate",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"legs\": [\n    {\n      \"type\": \"WALK\",\n      \"distance_meter\": 500\n    },\n    {\n      \"type\": \"BIKE\",\n      \"distance_meter\": 2000\n    }\n  ],\n  \"itemCount\": 3,\n  \"availableCouriers\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "pm.test(\"1.00 + 0.35 + 1.00 + 0.30 = 2.65\", () => pm.expect(pm.response.json().price).to.eql(2.65));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.02 Same trip with only one courier",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{pricing}}/pricing/calculate",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"legs\": [\n    {\n      \"type\": \"WALK\",\n      \"distance_meter\": 500\n    },\n    {\n      \"type\": \"BIKE\",\n      \"distance_meter\": 2000\n    }\n  ],\n  \"itemCount\": 3,\n  \"availableCouriers\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "pm.test(\"2.65 x 1.20 = 3.18\", () => pm.expect(pm.response.json().price).to.eql(3.18));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.03 Very short trip: minimum price",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{pricing}}/pricing/calculate",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"legs\": [\n    {\n      \"type\": \"WALK\",\n      \"distance_meter\": 100\n    }\n  ],\n  \"itemCount\": 1,\n  \"availableCouriers\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "pm.test(\"1.07 is raised to 2.00\", () => pm.expect(pm.response.json().price).to.eql(2.0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.04 Minimum price with only one courier",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{pricing}}/pricing/calculate",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"legs\": [\n    {\n      \"type\": \"WALK\",\n      \"distance_meter\": 100\n    }\n  ],\n  \"itemCount\": 1,\n  \"availableCouriers\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "pm.test(\"2.00 x 1.20 = 2.40\", () => pm.expect(pm.response.json().price).to.eql(2.4));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.05 4 km on foot",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{pricing}}/pricing/calculate",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"legs\": [\n    {\n      \"type\": \"WALK\",\n      \"distance_meter\": 4000\n    }\n  ],\n  \"itemCount\": 1,\n  \"availableCouriers\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "pm.test(\"1.00 + 2.80 = 3.80\", () => pm.expect(pm.response.json().price).to.eql(3.8));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.06 4 km by bike costs less than on foot",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{pricing}}/pricing/calculate",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"legs\": [\n    {\n      \"type\": \"BIKE\",\n      \"distance_meter\": 4000\n    }\n  ],\n  \"itemCount\": 1,\n  \"availableCouriers\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "pm.test(\"1.00 + 2.00 = 3.00\", () => pm.expect(pm.response.json().price).to.eql(3.0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.07 Each extra item adds 0.15",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{pricing}}/pricing/calculate",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"legs\": [\n    {\n      \"type\": \"BIKE\",\n      \"distance_meter\": 4000\n    }\n  ],\n  \"itemCount\": 5,\n  \"availableCouriers\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "pm.test(\"3.00 + 4 x 0.15 = 3.60\", () => pm.expect(pm.response.json().price).to.eql(3.6));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.08 Unknown transport type",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{pricing}}/pricing/calculate",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"legs\": [\n    {\n      \"type\": \"CAR\",\n      \"distance_meter\": 1000\n    }\n  ],\n  \"itemCount\": 1,\n  \"availableCouriers\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(400));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "6. Several deliveries for one courier",
+      "description": "README 6. Before canAccept, Order simulates the whole trip ordered by deadline. A courier has at most 3 jobs, and a job that would make a delivery late is refused with the reason.",
+      "item": [
+        {
+          "name": "6.01 Create courier M",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/couriers",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman courier M\",\n  \"phone\": \"0600000000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "const courier = pm.response.json();",
+                  "pm.test(\"A new courier is not available yet\", () => pm.expect(courier.available).to.eql(false));",
+                  "pm.collectionVariables.set(\"courierId\", courier.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.02 Courier M becomes available",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/couriers/{{courierId}}/availability",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"available\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "pm.test(\"The courier is available\", () => pm.expect(pm.response.json().available).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.03 Quote 1 (all jobs share the same deadline)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/delivery/request",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [\n    {\n      \"name\": \"Falafel wrap\",\n      \"quantity\": 2\n    },\n    {\n      \"name\": \"Lemonade\",\n      \"quantity\": 1\n    }\n  ],\n  \"restaurantAddress\": {\n    \"streetNumber\": \"1\",\n    \"streetName\": \"Place Bellecour\",\n    \"postalCode\": \"69002\",\n    \"city\": \"Lyon\",\n    \"latitude\": 45.7578,\n    \"longitude\": 4.832\n  },\n  \"userAddress\": {\n    \"streetNumber\": \"1\",\n    \"streetName\": \"Place de la Comédie\",\n    \"postalCode\": \"69001\",\n    \"city\": \"Lyon\",\n    \"latitude\": 45.7673,\n    \"longitude\": 4.8359\n  },\n  \"preparationTimeMinutes\": 15,\n  \"requestedDeliveryTime\": \"{{deliverAt}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const deliverAt = new Date(Date.now() + 2 * 60 * 60 * 1000);",
+                  "deliverAt.setUTCSeconds(0, 0);",
+                  "pm.collectionVariables.set(\"deliverAt\", deliverAt.toISOString());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "pm.collectionVariables.set(\"quote1\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.04 Job 1",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{ps7}}/quotes/{{quote1}}/accept"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "const job = pm.response.json();",
+                  "pm.test(\"The job is PENDING\", () => pm.expect(job.status).to.eql(\"PENDING\"));",
+                  "pm.collectionVariables.set(\"job1\", job.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.05 Quote 2",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/delivery/request",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [\n    {\n      \"name\": \"Falafel wrap\",\n      \"quantity\": 2\n    },\n    {\n      \"name\": \"Lemonade\",\n      \"quantity\": 1\n    }\n  ],\n  \"restaurantAddress\": {\n    \"streetNumber\": \"1\",\n    \"streetName\": \"Place Bellecour\",\n    \"postalCode\": \"69002\",\n    \"city\": \"Lyon\",\n    \"latitude\": 45.7578,\n    \"longitude\": 4.832\n  },\n  \"userAddress\": {\n    \"streetNumber\": \"1\",\n    \"streetName\": \"Place de la Comédie\",\n    \"postalCode\": \"69001\",\n    \"city\": \"Lyon\",\n    \"latitude\": 45.7673,\n    \"longitude\": 4.8359\n  },\n  \"preparationTimeMinutes\": 15,\n  \"requestedDeliveryTime\": \"{{deliverAt}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "const quote = pm.response.json();",
+                  "pm.collectionVariables.set(\"quote2\", quote.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.06 Job 2",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{ps7}}/quotes/{{quote2}}/accept"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "const job = pm.response.json();",
+                  "pm.test(\"The job is PENDING\", () => pm.expect(job.status).to.eql(\"PENDING\"));",
+                  "pm.collectionVariables.set(\"job2\", job.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.07 Quote 3",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/delivery/request",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [\n    {\n      \"name\": \"Falafel wrap\",\n      \"quantity\": 2\n    },\n    {\n      \"name\": \"Lemonade\",\n      \"quantity\": 1\n    }\n  ],\n  \"restaurantAddress\": {\n    \"streetNumber\": \"1\",\n    \"streetName\": \"Place Bellecour\",\n    \"postalCode\": \"69002\",\n    \"city\": \"Lyon\",\n    \"latitude\": 45.7578,\n    \"longitude\": 4.832\n  },\n  \"userAddress\": {\n    \"streetNumber\": \"1\",\n    \"streetName\": \"Place de la Comédie\",\n    \"postalCode\": \"69001\",\n    \"city\": \"Lyon\",\n    \"latitude\": 45.7673,\n    \"longitude\": 4.8359\n  },\n  \"preparationTimeMinutes\": 15,\n  \"requestedDeliveryTime\": \"{{deliverAt}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "const quote = pm.response.json();",
+                  "pm.collectionVariables.set(\"quote3\", quote.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.08 Job 3",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{ps7}}/quotes/{{quote3}}/accept"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "const job = pm.response.json();",
+                  "pm.test(\"The job is PENDING\", () => pm.expect(job.status).to.eql(\"PENDING\"));",
+                  "pm.collectionVariables.set(\"job3\", job.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.09 Quote 4",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/delivery/request",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [\n    {\n      \"name\": \"Falafel wrap\",\n      \"quantity\": 2\n    },\n    {\n      \"name\": \"Lemonade\",\n      \"quantity\": 1\n    }\n  ],\n  \"restaurantAddress\": {\n    \"streetNumber\": \"1\",\n    \"streetName\": \"Place Bellecour\",\n    \"postalCode\": \"69002\",\n    \"city\": \"Lyon\",\n    \"latitude\": 45.7578,\n    \"longitude\": 4.832\n  },\n  \"userAddress\": {\n    \"streetNumber\": \"1\",\n    \"streetName\": \"Place de la Comédie\",\n    \"postalCode\": \"69001\",\n    \"city\": \"Lyon\",\n    \"latitude\": 45.7673,\n    \"longitude\": 4.8359\n  },\n  \"preparationTimeMinutes\": 15,\n  \"requestedDeliveryTime\": \"{{deliverAt}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "const quote = pm.response.json();",
+                  "pm.collectionVariables.set(\"quote4\", quote.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.10 Job 4",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{ps7}}/quotes/{{quote4}}/accept"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "const job = pm.response.json();",
+                  "pm.test(\"The job is PENDING\", () => pm.expect(job.status).to.eql(\"PENDING\"));",
+                  "pm.collectionVariables.set(\"job4\", job.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.11 Details of job 1: other jobs at the same restaurant",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{ps7}}/orders/{{job1}}/details?courierId={{courierId}}&lat=45.7578&long=4.832"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "const details = pm.response.json();",
+                  "",
+                  "pm.test(\"He can accept\", () => pm.expect(details.canAccept).to.eql(true));",
+                  "pm.test(\"Jobs 2, 3 and 4 wait at the same restaurant\", () => {",
+                  "    [\"job2\", \"job3\", \"job4\"].forEach(v => pm.expect(details.otherJobsAtRestaurant).to.include(pm.collectionVariables.get(v)));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.12 Accept job 1",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/orders/{{job1}}/accept",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courierId\": \"{{courierId}}\",\n  \"lat\": 45.7578,\n  \"long\": 4.832\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "const job = pm.response.json();",
+                  "pm.test(\"The job is ACCEPTED by this courier\", () => {",
+                  "    pm.expect(job.status).to.eql(\"ACCEPTED\");",
+                  "    pm.expect(job.courierId).to.eql(pm.collectionVariables.get(\"courierId\"));",
+                  "});",
+                  "pm.test(\"Tracking gave a Delivery Follow ID\", () => pm.expect(job.followId).to.be.a(\"string\").and.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.13 Details of job 2 while carrying job 1",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{ps7}}/orders/{{job2}}/details?courierId={{courierId}}&lat=45.7578&long=4.832"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "const details = pm.response.json();",
+                  "",
+                  "pm.test(\"Both deliveries arrive on time\", () => {",
+                  "    pm.expect(details.canAccept).to.eql(true);",
+                  "    pm.expect(details.reason).to.eql(\"All 2 deliveries arrive on time.\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.14 Accept job 2",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/orders/{{job2}}/accept",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courierId\": \"{{courierId}}\",\n  \"lat\": 45.7578,\n  \"long\": 4.832\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "const job = pm.response.json();",
+                  "pm.test(\"The job is ACCEPTED by this courier\", () => {",
+                  "    pm.expect(job.status).to.eql(\"ACCEPTED\");",
+                  "    pm.expect(job.courierId).to.eql(pm.collectionVariables.get(\"courierId\"));",
+                  "});",
+                  "pm.test(\"Tracking gave a Delivery Follow ID\", () => pm.expect(job.followId).to.be.a(\"string\").and.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.15 Accept job 3",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/orders/{{job3}}/accept",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courierId\": \"{{courierId}}\",\n  \"lat\": 45.7578,\n  \"long\": 4.832\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "const job = pm.response.json();",
+                  "pm.test(\"The job is ACCEPTED by this courier\", () => {",
+                  "    pm.expect(job.status).to.eql(\"ACCEPTED\");",
+                  "    pm.expect(job.courierId).to.eql(pm.collectionVariables.get(\"courierId\"));",
+                  "});",
+                  "pm.test(\"Tracking gave a Delivery Follow ID\", () => pm.expect(job.followId).to.be.a(\"string\").and.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.16 The courier carries 3 jobs",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{ps7}}/couriers/{{courierId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "pm.test(\"3 jobs\", () => pm.expect(pm.response.json().currentOrderIds.length).to.eql(3));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.17 Details of job 4: the limit of 3 is reached",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{ps7}}/orders/{{job4}}/details?courierId={{courierId}}&lat=45.7578&long=4.832"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "const details = pm.response.json();",
+                  "",
+                  "pm.test(\"He cannot accept, the reason says why\", () => {",
+                  "    pm.expect(details.canAccept).to.eql(false);",
+                  "    pm.expect(details.reason).to.eql(\"The courier already has 3 orders.\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.18 Accepting job 4 anyway is refused",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/orders/{{job4}}/accept",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courierId\": \"{{courierId}}\",\n  \"lat\": 45.7578,\n  \"long\": 4.832\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 409\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(409));",
+                  "pm.test(\"Same reason\", () => pm.expect(pm.response.text()).to.match(/already has 3 orders/));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.19 Quote 5, deadline as soon as possible",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/delivery/request",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [\n    {\n      \"name\": \"Falafel wrap\",\n      \"quantity\": 2\n    },\n    {\n      \"name\": \"Lemonade\",\n      \"quantity\": 1\n    }\n  ],\n  \"restaurantAddress\": {\n    \"streetNumber\": \"1\",\n    \"streetName\": \"Place Bellecour\",\n    \"postalCode\": \"69002\",\n    \"city\": \"Lyon\",\n    \"latitude\": 45.7578,\n    \"longitude\": 4.832\n  },\n  \"userAddress\": {\n    \"streetNumber\": \"1\",\n    \"streetName\": \"Place de la Comédie\",\n    \"postalCode\": \"69001\",\n    \"city\": \"Lyon\",\n    \"latitude\": 45.7673,\n    \"longitude\": 4.8359\n  },\n  \"preparationTimeMinutes\": 15\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "const quote = pm.response.json();",
+                  "pm.collectionVariables.set(\"quote5\", quote.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.20 Job 5",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{ps7}}/quotes/{{quote5}}/accept"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "const job = pm.response.json();",
+                  "pm.test(\"The job is PENDING\", () => pm.expect(job.status).to.eql(\"PENDING\"));",
+                  "pm.collectionVariables.set(\"job5\", job.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.21 Create courier F (far away)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/couriers",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman courier F (far away)\",\n  \"phone\": \"0600000000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "const courier = pm.response.json();",
+                  "pm.test(\"A new courier is not available yet\", () => pm.expect(courier.available).to.eql(false));",
+                  "pm.collectionVariables.set(\"courier2Id\", courier.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.22 Courier F (far away) becomes available",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/couriers/{{courier2Id}}/availability",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"available\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "pm.test(\"The courier is available\", () => pm.expect(pm.response.json().available).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.23 Details of job 5 for a courier far away",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{ps7}}/orders/{{job5}}/details?courierId={{courier2Id}}&lat=45.7&long=4.95"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "const details = pm.response.json();",
+                  "",
+                  "pm.test(\"He would be late, so he cannot accept\", () => {",
+                  "    pm.expect(details.canAccept).to.eql(false);",
+                  "    pm.expect(details.reason).to.match(/would be \\d+ min late/);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.24 Accepting job 5 from far away is refused",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/orders/{{job5}}/accept",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courierId\": \"{{courier2Id}}\",\n  \"lat\": 45.7,\n  \"long\": 4.95\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 409\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(409));",
+                  "pm.test(\"The reason says how late\", () => pm.expect(pm.response.text()).to.match(/min late/));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.25 Cleanup: deliver job 1",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{ps7}}/orders/{{job1}}/deliver"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "pm.test(\"The job is DELIVERED\", () => pm.expect(pm.response.json().status).to.eql(\"DELIVERED\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.26 Cleanup: deliver job 2",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{ps7}}/orders/{{job2}}/deliver"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "pm.test(\"The job is DELIVERED\", () => pm.expect(pm.response.json().status).to.eql(\"DELIVERED\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.27 Cleanup: deliver job 3",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{ps7}}/orders/{{job3}}/deliver"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "pm.test(\"The job is DELIVERED\", () => pm.expect(pm.response.json().status).to.eql(\"DELIVERED\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.28 Cleanup: the courier is free again and takes job 4",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/orders/{{job4}}/accept",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courierId\": \"{{courierId}}\",\n  \"lat\": 45.7578,\n  \"long\": 4.832\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "const job = pm.response.json();",
+                  "pm.test(\"The job is ACCEPTED by this courier\", () => {",
+                  "    pm.expect(job.status).to.eql(\"ACCEPTED\");",
+                  "    pm.expect(job.courierId).to.eql(pm.collectionVariables.get(\"courierId\"));",
+                  "});",
+                  "pm.test(\"Tracking gave a Delivery Follow ID\", () => pm.expect(job.followId).to.be.a(\"string\").and.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.29 Cleanup: deliver job 4",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{ps7}}/orders/{{job4}}/deliver"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "pm.test(\"The job is DELIVERED\", () => pm.expect(pm.response.json().status).to.eql(\"DELIVERED\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.30 Cleanup: he takes job 5 from the restaurant",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/orders/{{job5}}/accept",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courierId\": \"{{courierId}}\",\n  \"lat\": 45.7578,\n  \"long\": 4.832\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "const job = pm.response.json();",
+                  "pm.test(\"The job is ACCEPTED by this courier\", () => {",
+                  "    pm.expect(job.status).to.eql(\"ACCEPTED\");",
+                  "    pm.expect(job.courierId).to.eql(pm.collectionVariables.get(\"courierId\"));",
+                  "});",
+                  "pm.test(\"Tracking gave a Delivery Follow ID\", () => pm.expect(job.followId).to.be.a(\"string\").and.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.31 Cleanup: deliver job 5",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{ps7}}/orders/{{job5}}/deliver"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "pm.test(\"The job is DELIVERED\", () => pm.expect(pm.response.json().status).to.eql(\"DELIVERED\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.32 Cleanup: delete courier M",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{ps7}}/couriers/{{courierId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.33 Cleanup: delete courier F",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{ps7}}/couriers/{{courier2Id}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "7. Courier management",
+      "description": "README 2. CRUD, availability, and the rules on assign / release that Order relies on.",
+      "item": [
+        {
+          "name": "7.01 Create a courier",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/couriers",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"  Postman courier G  \",\n  \"phone\": \"0611111111\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "const courier = pm.response.json();",
+                  "pm.collectionVariables.set(\"courierId\", courier.id);",
+                  "pm.test(\"Name trimmed, not available, no job\", () => {",
+                  "    pm.expect(courier.name).to.eql(\"Postman courier G\");",
+                  "    pm.expect(courier.available).to.eql(false);",
+                  "    pm.expect(courier.currentOrderIds).to.eql([]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "7.02 Read it",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{ps7}}/couriers/{{courierId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "7.03 It is not in the available list",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{ps7}}/couriers?available=true"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "pm.test(\"Not listed\", () => pm.expect(pm.response.json().map(c => c.id)).to.not.include(pm.collectionVariables.get(\"courierId\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "7.04 It is in the full list",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{ps7}}/couriers"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "pm.test(\"Listed\", () => pm.expect(pm.response.json().map(c => c.id)).to.include(pm.collectionVariables.get(\"courierId\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "7.05 Change the phone",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/couriers/{{courierId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman courier G\",\n  \"phone\": \"0622222222\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "pm.test(\"Phone changed\", () => pm.expect(pm.response.json().phone).to.eql(\"0622222222\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "7.06 A job cannot be assigned while unavailable",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/couriers/{{courierId}}/orders/assign",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"orderId\": \"00000000-0000-0000-0000-000000000001\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 409\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "7.07 Become available",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/couriers/{{courierId}}/availability",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"available\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "7.08 Now in the available list",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{ps7}}/couriers?available=true"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "pm.test(\"Listed\", () => pm.expect(pm.response.json().map(c => c.id)).to.include(pm.collectionVariables.get(\"courierId\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "7.09 Assign a job",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/couriers/{{courierId}}/orders/assign",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"orderId\": \"00000000-0000-0000-0000-000000000001\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "pm.test(\"The job is in currentOrderIds\", () => pm.expect(pm.response.json().currentOrderIds).to.include(\"00000000-0000-0000-0000-000000000001\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "7.10 The same job cannot be assigned twice",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/couriers/{{courierId}}/orders/assign",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"orderId\": \"00000000-0000-0000-0000-000000000001\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 409\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "7.11 Release it",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/couriers/{{courierId}}/orders/release",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"orderId\": \"00000000-0000-0000-0000-000000000001\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "pm.test(\"No job left\", () => pm.expect(pm.response.json().currentOrderIds).to.eql([]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "7.12 A job that is not assigned cannot be released",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/couriers/{{courierId}}/orders/release",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"orderId\": \"00000000-0000-0000-0000-000000000001\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 409\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "7.13 Availability without a value",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/couriers/{{courierId}}/availability",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "7.14 Filter with a wrong value",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{ps7}}/couriers?available=maybe"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "7.15 Create without a phone",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/couriers",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"No phone\",\n  \"phone\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "7.16 Read with an invalid id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{ps7}}/couriers/not-an-id"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "7.17 Read an unknown courier",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{ps7}}/couriers/00000000-0000-0000-0000-000000000001"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "7.18 Delete the courier",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{ps7}}/couriers/{{courierId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "7.19 Delete it again",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{ps7}}/couriers/{{courierId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(404));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "8. Job and tracking state rules",
+      "description": "README 4 and 8. A job moves only PENDING -> ACCEPTED -> DELIVERED or FAILED: any other change gives 409. Invalid input gives 400, an unknown id 404.",
+      "item": [
+        {
+          "name": "8.01 Ask for a quote",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/delivery/request",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [\n    {\n      \"name\": \"Falafel wrap\",\n      \"quantity\": 2\n    },\n    {\n      \"name\": \"Lemonade\",\n      \"quantity\": 1\n    }\n  ],\n  \"restaurantAddress\": {\n    \"streetNumber\": \"1\",\n    \"streetName\": \"Place Bellecour\",\n    \"postalCode\": \"69002\",\n    \"city\": \"Lyon\",\n    \"latitude\": 45.7578,\n    \"longitude\": 4.832\n  },\n  \"userAddress\": {\n    \"streetNumber\": \"1\",\n    \"streetName\": \"Place de la Comédie\",\n    \"postalCode\": \"69001\",\n    \"city\": \"Lyon\",\n    \"latitude\": 45.7673,\n    \"longitude\": 4.8359\n  },\n  \"preparationTimeMinutes\": 15\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "const quote = pm.response.json();",
+                  "pm.collectionVariables.set(\"quoteId\", quote.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8.02 Accept the quote",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{ps7}}/quotes/{{quoteId}}/accept"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "const job = pm.response.json();",
+                  "pm.test(\"The job is PENDING\", () => pm.expect(job.status).to.eql(\"PENDING\"));",
+                  "pm.collectionVariables.set(\"jobId\", job.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8.03 A PENDING job cannot be delivered",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{ps7}}/orders/{{jobId}}/deliver"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 409\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8.04 A PENDING job cannot fail",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/orders/{{jobId}}/fail",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"CLIENT_NOT_FOUND\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 409\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8.05 Accept with an invalid courier id",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/orders/{{jobId}}/accept",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courierId\": \"not-an-id\",\n  \"lat\": 45.7578,\n  \"long\": 4.832\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8.06 Accept with an unknown courier",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/orders/{{jobId}}/accept",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courierId\": \"00000000-0000-0000-0000-000000000001\",\n  \"lat\": 45.7578,\n  \"long\": 4.832\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8.07 Create courier H",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/couriers",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman courier H\",\n  \"phone\": \"0600000000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "const courier = pm.response.json();",
+                  "pm.test(\"A new courier is not available yet\", () => pm.expect(courier.available).to.eql(false));",
+                  "pm.collectionVariables.set(\"courierId\", courier.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8.08 Courier H becomes available",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/couriers/{{courierId}}/availability",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"available\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "pm.test(\"The courier is available\", () => pm.expect(pm.response.json().available).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8.09 The courier accepts",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/orders/{{jobId}}/accept",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courierId\": \"{{courierId}}\",\n  \"lat\": 45.7578,\n  \"long\": 4.832\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "const job = pm.response.json();",
+                  "pm.test(\"The job is ACCEPTED by this courier\", () => {",
+                  "    pm.expect(job.status).to.eql(\"ACCEPTED\");",
+                  "    pm.expect(job.courierId).to.eql(pm.collectionVariables.get(\"courierId\"));",
+                  "});",
+                  "pm.test(\"Tracking gave a Delivery Follow ID\", () => pm.expect(job.followId).to.be.a(\"string\").and.not.empty);",
+                  "pm.collectionVariables.set(\"followId\", job.followId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8.10 Fail with an unknown reason",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/orders/{{jobId}}/fail",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"TOO_HOT\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8.11 NO_COURIER is only set by the system",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/orders/{{jobId}}/fail",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"NO_COURIER\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8.12 Position outside the map",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/tracking/{{followId}}/position/update",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lat\": 120,\n  \"long\": 4.83\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8.13 Fail: delivery point unreachable",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/orders/{{jobId}}/fail",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"DELIVERY_POINT_UNREACHABLE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "pm.test(\"FAILED with this reason\", () => pm.expect(pm.response.json().failureReason).to.eql(\"DELIVERY_POINT_UNREACHABLE\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8.14 It cannot fail twice",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/orders/{{jobId}}/fail",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"CLIENT_NOT_FOUND\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 409\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8.15 The tracking cannot be completed twice",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{ps7}}/tracking/{{followId}}/complete"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 409\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8.16 List with a wrong status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{ps7}}/orders?status=LOST"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8.17 List the FAILED jobs",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{ps7}}/orders?status=FAILED"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "pm.test(\"The failed job is listed\", () => pm.expect(pm.response.json().map(j => j.id)).to.include(pm.collectionVariables.get(\"jobId\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8.18 Read a job with an invalid id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{ps7}}/orders/not-an-id"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8.19 Read an unknown job",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{ps7}}/orders/00000000-0000-0000-0000-000000000001"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8.20 Create a job without addresses",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/orders",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userAddress\": \"\",\n  \"restaurantAddress\": \"\",\n  \"price\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8.21 Create a job with a negative price",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/orders",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userAddress\": \"1 Place de la Comédie, 69001 Lyon\",\n  \"restaurantAddress\": \"1 Place Bellecour, 69002 Lyon\",\n  \"price\": -1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8.22 Read an unknown tracking",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{ps7}}/tracking/00000000-0000-0000-0000-000000000001"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8.23 Start a tracking without an order id",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/tracking",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"orderId\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8.24 Cleanup: delete the courier",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{ps7}}/couriers/{{courierId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "9. Itinerary and cache",
+      "description": "README 5 and 7. The route is walk, or walk + JCDecaux bike + walk, whichever is faster. Every external call goes through Cache, so asking twice is a cache hit.",
+      "item": [
+        {
+          "name": "9.01 Cache statistics before",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{cache}}/stats"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "pm.collectionVariables.set(\"hitsBefore\", pm.response.json().hits);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "9.02 Route from the restaurant to a client",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/itinerary/itinerary",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"origin\": {\n    \"streetNumber\": \"1\",\n    \"streetName\": \"Place Bellecour\",\n    \"postalCode\": \"69002\",\n    \"city\": \"Lyon\",\n    \"latitude\": 45.7578,\n    \"longitude\": 4.832\n  },\n  \"destination\": {\n    \"streetNumber\": \"17\",\n    \"streetName\": \"Rue du Docteur Bouchut\",\n    \"postalCode\": \"69003\",\n    \"city\": \"Lyon\",\n    \"latitude\": 45.7606,\n    \"longitude\": 4.859\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "const route = pm.response.json();",
+                  "pm.test(\"Walk only, or walk + bike + walk\", () => {",
+                  "    const types = route.legs.map(l => l.type).join(\",\");",
+                  "    pm.expect([\"WALK\", \"WALK,BIKE,WALK\"]).to.include(types);",
+                  "});",
+                  "pm.test(\"A bike route goes from a station with bikes to a station with free stands\", () => {",
+                  "    if (route.legs.length === 3) {",
+                  "        pm.expect(route.start_position.available_bikes).to.be.above(0);",
+                  "        pm.expect(route.end_position.available_bike_stands).to.be.above(0);",
+                  "    }",
+                  "});",
+                  "pm.test(\"The totals are the sums of the legs\", () => {",
+                  "    const seconds = route.legs.reduce((s, l) => s + l.distance_sec, 0);",
+                  "    pm.expect(route.totalDistanceSeconds).to.be.closeTo(seconds, 1);",
+                  "});",
+                  "pm.test(\"Every leg has its line for the map\", () => route.legs.forEach(l => pm.expect(JSON.parse(l.geometryGeoJson).type).to.eql(\"LineString\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "9.03 The same route again",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/itinerary/itinerary",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"origin\": {\n    \"streetNumber\": \"1\",\n    \"streetName\": \"Place Bellecour\",\n    \"postalCode\": \"69002\",\n    \"city\": \"Lyon\",\n    \"latitude\": 45.7578,\n    \"longitude\": 4.832\n  },\n  \"destination\": {\n    \"streetNumber\": \"17\",\n    \"streetName\": \"Rue du Docteur Bouchut\",\n    \"postalCode\": \"69003\",\n    \"city\": \"Lyon\",\n    \"latitude\": 45.7606,\n    \"longitude\": 4.859\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "9.04 The second route was served by the cache",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{cache}}/stats"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "pm.test(\"More cache hits than before\", () => pm.expect(pm.response.json().hits).to.be.above(Number(pm.collectionVariables.get(\"hitsBefore\"))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "9.05 Route from a courier GPS position",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/itinerary/itinerary",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"originPosition\": {\n    \"lat\": 45.7,\n    \"long\": 4.95\n  },\n  \"destination\": {\n    \"streetNumber\": \"1\",\n    \"streetName\": \"Place Bellecour\",\n    \"postalCode\": \"69002\",\n    \"city\": \"Lyon\",\n    \"latitude\": 45.7578,\n    \"longitude\": 4.832\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "pm.test(\"At least one leg\", () => pm.expect(pm.response.json().legs.length).to.be.above(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "9.06 Destination without a city",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/itinerary/itinerary",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"origin\": {\n    \"streetNumber\": \"1\",\n    \"streetName\": \"Place Bellecour\",\n    \"postalCode\": \"69002\",\n    \"city\": \"Lyon\",\n    \"latitude\": 45.7578,\n    \"longitude\": 4.832\n  },\n  \"destination\": {\n    \"streetNumber\": \"1\",\n    \"streetName\": \"Place de la Comédie\",\n    \"postalCode\": \"69001\",\n    \"city\": \"\",\n    \"latitude\": 45.7673,\n    \"longitude\": 4.8359\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "9.07 JCDecaux stations of Lyon",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{cache}}/stations?contract=lyon"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "const stations = pm.response.json();",
+                  "pm.test(\"Stations with a position and their bikes\", () => {",
+                  "    pm.expect(stations.length).to.be.above(0);",
+                  "    pm.expect(stations[0].position.lat).to.be.a(\"number\");",
+                  "    pm.expect(stations[0]).to.have.property(\"available_bikes\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "9.08 Unknown JCDecaux contract",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{cache}}/stations?contract=atlantis"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "9.09 Geocode without text",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{cache}}/geocode?text="
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "9.10 Directions on foot",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{cache}}/directions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"profile\": \"foot-walking\",\n  \"start\": {\n    \"lat\": 45.7578,\n    \"lng\": 4.832\n  },\n  \"end\": {\n    \"lat\": 45.7673,\n    \"lng\": 4.8359\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "pm.test(\"Distance and duration\", () => {",
+                  "    pm.expect(pm.response.json().distanceMeters).to.be.above(0);",
+                  "    pm.expect(pm.response.json().durationSeconds).to.be.above(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "9.11 Directions by car are not allowed",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{cache}}/directions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"profile\": \"driving-car\",\n  \"start\": {\n    \"lat\": 45.7578,\n    \"lng\": 4.832\n  },\n  \"end\": {\n    \"lat\": 45.7673,\n    \"lng\": 4.8359\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "9.12 Directions outside the map",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{cache}}/directions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"profile\": \"foot-walking\",\n  \"start\": {\n    \"lat\": 100,\n    \"lng\": 4.832\n  },\n  \"end\": {\n    \"lat\": 45.7673,\n    \"lng\": 4.8359\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(400));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "10. Demo delivery (\"Simulate delivery\" button)",
+      "description": "The demo courier takes a PENDING job, follows the real route for 5 seconds and delivers it. It goes through the same code as a real courier. The request takes about 10 seconds.",
+      "item": [
+        {
+          "name": "10.01 Ask for a quote",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ps7}}/delivery/request",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [\n    {\n      \"name\": \"Falafel wrap\",\n      \"quantity\": 2\n    },\n    {\n      \"name\": \"Lemonade\",\n      \"quantity\": 1\n    }\n  ],\n  \"restaurantAddress\": {\n    \"streetNumber\": \"1\",\n    \"streetName\": \"Place Bellecour\",\n    \"postalCode\": \"69002\",\n    \"city\": \"Lyon\",\n    \"latitude\": 45.7578,\n    \"longitude\": 4.832\n  },\n  \"userAddress\": {\n    \"streetNumber\": \"1\",\n    \"streetName\": \"Place de la Comédie\",\n    \"postalCode\": \"69001\",\n    \"city\": \"Lyon\",\n    \"latitude\": 45.7673,\n    \"longitude\": 4.8359\n  },\n  \"preparationTimeMinutes\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "const quote = pm.response.json();",
+                  "pm.collectionVariables.set(\"quoteId\", quote.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "10.02 Accept the quote",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{ps7}}/quotes/{{quoteId}}/accept"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "const job = pm.response.json();",
+                  "pm.test(\"The job is PENDING\", () => pm.expect(job.status).to.eql(\"PENDING\"));",
+                  "pm.collectionVariables.set(\"jobId\", job.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "10.03 Run the demo delivery through Core",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{ps7}}/deliveries/{{jobId}}/demo?readyAt={{readyAt}}"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"readyAt\", new Date().toISOString());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "const job = pm.response.json();",
+                  "pm.test(\"DELIVERED by the demo courier\", () => {",
+                  "    pm.expect(job.status).to.eql(\"DELIVERED\");",
+                  "    pm.expect(job.courierId).to.be.a(\"string\");",
+                  "});",
+                  "pm.collectionVariables.set(\"followId\", job.followId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "10.04 The tracking ended on the route",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{ps7}}/tracking/{{followId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(200));",
+                  "pm.test(\"COMPLETED with a last position\", () => {",
+                  "    const tracking = pm.response.json();",
+                  "    pm.expect(tracking.status).to.eql(\"COMPLETED\");",
+                  "    pm.expect(tracking.position.lat).to.be.within(45.75, 45.78);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "10.05 The demo cannot run twice",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{ps7}}/deliveries/{{jobId}}/demo?readyAt={{readyAt}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 409\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "10.06 The food cannot be ready in an hour",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{ps7}}/deliveries/{{jobId}}/demo?readyAt={{lateReadyAt}}"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"lateReadyAt\", new Date(Date.now() + 60 * 60 * 1000).toISOString());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.expect(pm.response.code, pm.response.text()).to.eql(400));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "ps7",
+      "value": "http://localhost:8080/ps7"
+    },
+    {
+      "key": "quote",
+      "value": "http://localhost:8001"
+    },
+    {
+      "key": "pricing",
+      "value": "http://localhost:8002"
+    },
+    {
+      "key": "cache",
+      "value": "http://localhost:8007"
+    }
+  ]
+}
