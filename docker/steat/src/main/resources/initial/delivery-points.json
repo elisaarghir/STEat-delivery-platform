@@ -1,0 +1,23 @@
+[
+  {
+    "city": "Caluire-et-Cuire",
+    "road": "Rue de l'Oratoire",
+    "number": 0,
+    "latitude": 45.784258,
+    "longitude": 4.840034
+  },
+  {
+    "city": "Caluire-et-Cuire",
+    "road": "Rue de Margnolles",
+    "number": 0,
+    "latitude": 45.78787,
+    "longitude": 4.843133
+  },
+  {
+    "city": "Caluire-et-Cuire",
+    "road": "Rue de l'Orangerie",
+    "number": 0,
+    "latitude": 45.783486,
+    "longitude": 4.842457
+  }
+]

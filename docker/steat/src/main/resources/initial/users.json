@@ -1,0 +1,125 @@
+[
+  {
+    "id": "ae435a56-91a6-5190-af73-e38aec0a6b6d",
+    "name": "Alice",
+    "location": {
+      "city": "Caluire-et-Cuire",
+      "road": "Rue de l'Oratoire",
+      "number": 0,
+      "latitude": 45.784258,
+      "longitude": 4.840034
+    },
+    "restaurantInfos": null
+  },
+  {
+    "id": "3c1c326e-6f41-5f13-a86a-735e4d279d4f",
+    "name": "Bob",
+    "location": {
+      "city": "Caluire-et-Cuire",
+      "road": "Rue de Margnolles",
+      "number": 0,
+      "latitude": 45.78787,
+      "longitude": 4.843133
+    },
+    "restaurantInfos": null
+  },
+  {
+    "id": "653f85fd-2054-51e5-bed5-222b4b035693",
+    "name": "Diana",
+    "location": {
+      "city": "Caluire-et-Cuire",
+      "road": "Rue de l'Orangerie",
+      "number": 0,
+      "latitude": 45.783486,
+      "longitude": 4.842457
+    },
+    "restaurantInfos": null
+  },
+  {
+    "id": "d8ad5b15-021b-5276-a2e8-8fe38b3e9da3",
+    "name": "Ethan",
+    "location": {
+      "city": "Caluire-et-Cuire",
+      "road": "Rue de l'Oratoire",
+      "number": 0,
+      "latitude": 45.784258,
+      "longitude": 4.840034
+    },
+    "restaurantInfos": null
+  },
+  {
+    "id": "3a5a5709-4384-5da5-9ddb-8d41a8fa2306",
+    "name": "Gabriel",
+    "location": {
+      "city": "Caluire-et-Cuire",
+      "road": "Rue de Margnolles",
+      "number": 0,
+      "latitude": 45.78787,
+      "longitude": 4.843133
+    },
+    "restaurantInfos": null
+  },
+  {
+    "id": "e5fee34d-d5b7-5f9d-872f-13e699f06856",
+    "name": "Hannah",
+    "location": {
+      "city": "Caluire-et-Cuire",
+      "road": "Rue de l'Orangerie",
+      "number": 0,
+      "latitude": 45.783486,
+      "longitude": 4.842457
+    },
+    "restaurantInfos": null
+  },
+  {
+    "id": "29ca5f9d-b9ef-5041-91dc-0c16468d8e5a",
+    "name": "Ivan",
+    "location": {
+      "city": "Caluire-et-Cuire",
+      "road": "Rue de l'Oratoire",
+      "number": 0,
+      "latitude": 45.784258,
+      "longitude": 4.840034
+    },
+    "restaurantInfos": null
+  },
+  {
+    "id": "b1f2c3d4-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+    "name": "Mario",
+    "location": {
+      "city": "Caluire-et-Cuire",
+      "road": "Rue de l'Oratoire",
+      "number": 0,
+      "latitude": 45.784258,
+      "longitude": 4.840034
+    },
+    "restaurantInfos": {
+      "id": "f2be5e8c-30cc-5f52-8230-d5bc9eb09c59",
+      "name": "Pasta Palace",
+      "restaurantType": "ITALIAN",
+      "location": {
+        "city": "Caluire-et-Cuire",
+        "road": "Rue Pasteur",
+        "number": 0,
+        "latitude": 45.790296,
+        "longitude": 4.841807
+      },
+      "dishes": [
+        {
+          "name": "Spaghetti Carbonara",
+          "cost": 12,
+          "description": "Classic Italian pasta with creamy sauce",
+          "preparationTime": 15,
+          "category": "MAIN"
+        },
+        {
+          "name": "Tiramisu",
+          "cost": 6,
+          "description": "Traditional homemade Italian dessert",
+          "preparationTime": 10,
+          "category": "DESSERT"
+        }
+      ]
+    }
+  }
+]

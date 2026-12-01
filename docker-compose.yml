@@ -12,7 +12,7 @@ services:
 
   steat:
     build:
-      context: ${COO_DIR:?Set COO_DIR in .env to the folder of the COO repository}
+      context: ${COO_DIR:-docker/steat}
       dockerfile_inline: |
         FROM maven:3.9-eclipse-temurin-21 AS build
         WORKDIR /src
@@ -26,6 +26,8 @@ services:
         COPY --from=build /src/target/dependency lib
         CMD ["java", "-Dsteat.dataDir=/app/data", "-Dsteat.ps7.core=http://ps7:8000", "-Dsteat.ps7.order=http://ps7:8003", "-cp", "classes:lib/*", "fr.pns.teamc.steat.server.SteatHttpServer"]
     image: steat
+    environment:
+      TZ: ${TZ:-Europe/Paris}
     ports:
       - "9001:9001"
     volumes:
