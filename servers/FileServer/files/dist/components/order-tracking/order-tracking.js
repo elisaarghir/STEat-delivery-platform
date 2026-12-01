@@ -1,6 +1,7 @@
 import { stageLabels, deliveryStage, getOrderById, refundDeadline } from '../../helpers/orders-api.js?v=3';
 import { getDelivery, getTracking, getRoute } from '../../helpers/ps7-api.js';
 import { warnCourierAccepted } from '../../helpers/notice.js?v=2';
+import { formatMinutes, formatRemaining } from '../../helpers/duration.js';
 
 const ps7Statuses = { ACCEPTED: 'IN_PROGRESS', DELIVERED: 'SUCCESS', FAILED: 'FAILED' };
 const SIMULATE_DELIVERY_LABEL = 'Simulate delivery';
@@ -379,10 +380,7 @@ class OrderTracking extends HTMLElement {
         if (demo) simulate.disabled = true;
         const active = ['PREPARING', 'IN_PROGRESS'].includes(status);
         const clock = date => new Date(date).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-        const remaining = milliseconds => {
-            const seconds = Math.max(0, Math.ceil(milliseconds / 1000));
-            return `${Math.floor(seconds / 60)} min ${String(seconds % 60).padStart(2, '0')} s`;
-        };
+        const remaining = formatRemaining;
         const hasSplit = total > 0 && plannedDeparture > sent && plannedDeparture < arrival;
         const split = demo ? 2 / 7 * 100 : hasSplit ? (plannedDeparture - sent) / total * 100 : 50;
         const elapsed = (failed ? failure : now) - sent;
@@ -428,11 +426,11 @@ class OrderTracking extends HTMLElement {
         this.setText({
             'stage-status': detail,
             'simulate-label': demo ? 'Simulation started' : SIMULATE_DELIVERY_LABEL,
-            preparation: prep > 0 ? `Preparation · ${Math.ceil(prep)} min` : 'Preparation',
-            travel: travelEstimate > 0 ? `Delivery · ${Math.ceil(travelEstimate)} min` : 'Delivery',
+            preparation: prep > 0 ? `Preparation · ${formatMinutes(prep)}` : 'Preparation',
+            travel: travelEstimate > 0 ? `Delivery · ${formatMinutes(travelEstimate)}` : 'Delivery',
             sent: Number.isFinite(sent) ? `Sent at ${clock(sent)}` : 'Order sent',
             arrival: hasActualArrival ? `Delivered at ${clock(delivered)}` : hasArrival ? `Expected at ${clock(arrival)}` : 'Delivery',
-            duration: total > 0 ? `Estimated total duration: ${Math.ceil(total / 60000)} min` : '',
+            duration: total > 0 ? `Estimated total duration: ${formatMinutes(total / 60000)}` : '',
             'arrival-label': hasActualArrival ? 'Delivered at' : 'Estimated arrival',
             time: hasActualArrival ? clock(delivered) : hasArrival ? clock(arrival) : 'Unavailable',
             remaining: deliveredStatus ? 'Delivered' : failed ? 'Delivery failed'
