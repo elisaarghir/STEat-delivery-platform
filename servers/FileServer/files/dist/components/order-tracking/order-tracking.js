@@ -36,7 +36,7 @@ template.innerHTML = `
         <p class="duration"></p>
         <p class="simulation-message" role="status"></p>
     </section>
-    <section class="card resolution-card" aria-labelledby="resolution-title">
+    <section class="card resolution-card" aria-labelledby="resolution-title" hidden>
         <h2 id="resolution-title" class="section-title">Resolution</h2>
         <slot name="resolution"></slot>
     </section>
@@ -394,8 +394,11 @@ class OrderTracking extends HTMLElement {
         const stageKey = stage === 'FAILED' ? `${stage}:${orderStatus}:${failureReason ?? ''}` : stage;
         if (stageKey !== this.lastStage) {
             this.lastStage = stageKey;
+            const confirmedFailure = orderStatus === 'FAILED';
+            root.querySelector('.resolution-card').hidden = !confirmedFailure;
+            this.toggleAttribute('has-resolution', confirmedFailure);
             this.dispatchEvent(new CustomEvent('delivery-stage-change', {
-                detail: { stage, confirmedFailure: orderStatus === 'FAILED', failureReason }
+                detail: { stage, confirmedFailure, failureReason }
             }));
         }
         let detail = stageLabels[stage] ?? stageLabels[status] ?? 'Unknown status';

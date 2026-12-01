@@ -23,7 +23,6 @@ function renderResolution() {
     const failed = delivery?.confirmedFailure === true;
     const customerAbsent = incident === 'CLOSED_NO_REFUND' || delivery?.failureReason === 'CLIENT_NOT_FOUND';
     const canRequestRefund = failed && !customerAbsent && incident === 'REFUND_FAILED';
-    details.toggleAttribute('has-resolution', failed);
     refundButton.hidden = !canRequestRefund;
     refundButton.disabled = saving || !canRequestRefund;
 

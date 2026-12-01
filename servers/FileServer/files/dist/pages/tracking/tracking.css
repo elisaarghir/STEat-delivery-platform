@@ -25,22 +25,6 @@ body {
 #tracking-message, #order-details { margin: 20px; }
 
 .resolution-content { display: grid; gap: 12px; }
+#ask-for-refund { justify-self: start; max-width: 100%; }
 #resolution-status:empty { display: none; }
 #resolution-status { margin: 0; }
-
-.resolution-button {
-    justify-self: start;
-    padding: 10px 16px;
-    border: 3px solid black;
-    border-radius: 6px;
-    box-shadow: 3px 3px 0 black;
-    background: #ADD8E6;
-    color: black;
-    font: 900 0.9rem 'Epilogue', 'Arial Black', sans-serif;
-    text-transform: uppercase;
-    cursor: pointer;
-}
-
-.resolution-button:hover:not(:disabled) { background: #FFD60A; }
-.resolution-button:disabled { opacity: 0.5; cursor: default; }
-.resolution-button:focus-visible { outline: 3px solid blueviolet; outline-offset: 4px; }
