@@ -1,3 +1,5 @@
+import { formatMinutes } from "./helpers/duration.js";
+
 //default staff user to fake a discount
 const staffId = window.discountVisual.staffId;
 function getPriceRange(dishes) {
@@ -139,7 +141,7 @@ function renderRestaurants(restaurants) {
     list.appendChild(card);
     if (userLocation) {
       getDeliveryDurationMinutes(location, userLocation)
-        .then(({ minutes }) => card.setAttribute("timeRange", `${Math.round(minutes)} Min`))
+        .then(({ minutes }) => card.setAttribute("timeRange", formatMinutes(minutes)))
         .catch(() => card.setAttribute("timeRange", "–"));
     }
   });

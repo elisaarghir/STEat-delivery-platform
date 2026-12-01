@@ -1,5 +1,5 @@
 import { getOrderById, getIncidentStatus, resolveIncident, isRecentFailure } from '../../helpers/orders-api.js?v=4';
-import '../../components/order-tracking/order-tracking.js?v=4';
+import '../../components/order-tracking/order-tracking.js?v=5';
 
 const id = new URLSearchParams(window.location.search).get('id');
 const userId = localStorage.getItem('userId');
