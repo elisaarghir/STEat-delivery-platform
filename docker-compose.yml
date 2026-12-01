@@ -1,0 +1,38 @@
+services:
+  ps7:
+    build: .
+    image: ps7-delivery
+    environment:
+      STEAT_URL: http://steat:9001
+    ports:
+      - "8080:8080"
+      - "8000-8007:8000-8007"
+    volumes:
+      - ps7-data:/app/data
+
+  steat:
+    build:
+      context: ${COO_DIR:?Set COO_DIR in .env to the folder of the COO repository}
+      dockerfile_inline: |
+        FROM maven:3.9-eclipse-temurin-21 AS build
+        WORKDIR /src
+        COPY pom.xml .
+        COPY src src
+        RUN mvn -B -q compile dependency:copy-dependencies -DincludeScope=runtime
+
+        FROM eclipse-temurin:21-jre
+        WORKDIR /app
+        COPY --from=build /src/target/classes classes
+        COPY --from=build /src/target/dependency lib
+        CMD ["java", "-Dsteat.dataDir=/app/data", "-Dsteat.ps7.core=http://ps7:8000", "-Dsteat.ps7.order=http://ps7:8003", "-cp", "classes:lib/*", "fr.pns.teamc.steat.server.SteatHttpServer"]
+    image: steat
+    ports:
+      - "9001:9001"
+    volumes:
+      - steat-data:/app/data
+    depends_on:
+      - ps7
+
+volumes:
+  ps7-data:
+  steat-data:
