@@ -34,7 +34,7 @@ public interface IDeliveryService
     Task<DeliveryOrder> AcceptQuote(string quoteId);
 
     [OperationContract]
-    [WebGet(UriTemplate = "deliveries/{id}",
+    [WebGet(UriTemplate = "deliveries/{id}/get",
             ResponseFormat = WebMessageFormat.Json)]
     Task<DeliveryOrder> GetDelivery(string id);
 

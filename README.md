@@ -116,7 +116,7 @@ price = max(2.00, 1.00 + 0.70 x walk km + 0.50 x bike km + 0.15 x (items - 1))
 - **Every subscriber of `delivery.jobs` is notified** - each courier then asks for the details with his own
   position, and only those who can deliver on time can accept.
 - **Core answers immediately with the job (`PENDING`)** - the client follows `order.{id}` or reads the job again
-  (`GET /deliveries/{id}`), so no request stays open while waiting for a courier.
+  (`GET /deliveries/{id}/get`), so no request stays open while waiting for a courier.
 - **A job cannot be accepted twice** - the change `PENDING -> ACCEPTED` is done under a lock in Order, the second
   courier gets 409, and `JOB_TAKEN` is published so the others remove the job.
 - **A job still `PENDING` 30 min after its deadline becomes `FAILED` (`NO_COURIER`)** - the client is not left
