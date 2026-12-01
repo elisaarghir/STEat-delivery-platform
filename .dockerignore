@@ -1,0 +1,11 @@
+.git
+.vs
+.vscode
+.idea
+Releases
+data
+**/bin
+**/obj
+**/node_modules
+*.user
+.services_state.json
