@@ -10,7 +10,29 @@ async function request(url, options) {
     return response.json();
 }
 
-export const getDelivery = id => request(`${services.orders}/${encodeURIComponent(id)}`);
+function toPs7Address(location) {
+    return {
+        streetNumber: location.number > 0 ? String(location.number) : '',
+        streetName: location.road ?? '',
+        postalCode: '',
+        city: location.city,
+        latitude: location.latitude,
+        longitude: location.longitude
+    };
+}
+
+export const getQuote = (restaurantLocation, deliveryLocation, items) => request('/ps7/delivery/request', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+        items,
+        restaurantAddress: toPs7Address(restaurantLocation),
+        userAddress: toPs7Address(deliveryLocation),
+        preparationTimeMinutes: 0
+    })
+});
+
+export const getDelivery =id => request(`${services.orders}/${encodeURIComponent(id)}`);
 export const getTracking = id => request(`${services.tracking}/${encodeURIComponent(id)}`, { cache: 'no-store' });
 
 export async function getRoute(delivery) {

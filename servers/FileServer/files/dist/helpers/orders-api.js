@@ -4,6 +4,21 @@ export const statusLabels = {
     FAILED: 'Delivery failed'
 };
 
+export const stageLabels = {
+    ...statusLabels,
+    WAITING_COURIER: 'Waiting for a courier to accept the order',
+    COURIER_ACCEPTED: 'A courier accepted the order · on the way'
+};
+
+export function deliveryStage(steatStatus, ps7Status) {
+    if (['SUCCESS', 'FAILED', 'PREPARING'].includes(steatStatus)) return steatStatus;
+    if (ps7Status === 'PENDING') return 'WAITING_COURIER';
+    if (ps7Status === 'ACCEPTED') return 'COURIER_ACCEPTED';
+    if (ps7Status === 'DELIVERED') return 'SUCCESS';
+    if (ps7Status === 'FAILED') return 'FAILED';
+    return steatStatus;
+}
+
 async function request(url) {
     const response = await fetch(url, { cache: 'no-store' });
     if (!response.ok) throw new Error(`COO : HTTP ${response.status}`);

@@ -98,29 +98,97 @@ async function getDeliveryDurationMinutes(origin, destination) {
   };
 }
 
+const list = document.getElementById("list");
+const listMessage = document.getElementById("list-message");
+const filters = document.getElementById("filters");
+const typeFilter = document.getElementById("filter-type");
+const priceFilter = document.getElementById("filter-price");
+const nameFilter = document.getElementById("filter-name");
+let userLocation = null;
+let searchVersion = 0;
+
+function cuisineLabel(type) {
+  return String(type).toLowerCase().split("_").map((word) => word[0].toUpperCase() + word.slice(1)).join(" ");
+}
+
+async function searchRestaurants() {
+  const params = new URLSearchParams();
+  if (typeFilter.value) params.set("type", typeFilter.value);
+  const maxPrice = Number.parseFloat(priceFilter.value);
+  if (Number.isFinite(maxPrice) && maxPrice >= 0) params.set("maxPrice", String(maxPrice));
+  const response = await fetch(`/api/catalog/search?${params}`);
+  const body = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new Error(body?.error ?? `Search failed (${response.status})`);
+  }
+  const name = nameFilter.value.trim().toLowerCase();
+  return name ? body.filter((restaurant) => restaurant.name.toLowerCase().includes(name)) : body;
+}
+
+function renderRestaurants(restaurants) {
+  list.replaceChildren();
+  restaurants.forEach(({ id, name, restaurantType, location, dishes }) => {
+    const card = document.createElement("restaurant-card");
+    card.setAttribute("id", id);
+    card.setAttribute("name", name);
+    card.setAttribute("type", cuisineLabel(restaurantType));
+    card.setAttribute("location", location.city);
+    card.setAttribute("priceRange", getPriceRange(dishes));
+    card.setAttribute("timeRange", userLocation ? "…" : "–");
+    card.setAttribute("dishes", JSON.stringify(dishes));
+    list.appendChild(card);
+    if (userLocation) {
+      getDeliveryDurationMinutes(location, userLocation)
+        .then(({ minutes }) => card.setAttribute("timeRange", `${Math.round(minutes)} Min`))
+        .catch(() => card.setAttribute("timeRange", "–"));
+    }
+  });
+  listMessage.textContent = restaurants.length === 0 ? "No restaurant matches these filters." : "";
+}
+
+async function applyFilters() {
+  const version = ++searchVersion;
+  try {
+    const restaurants = await searchRestaurants();
+    if (version === searchVersion) renderRestaurants(restaurants);
+  } catch (error) {
+    if (version === searchVersion) listMessage.textContent = error.message;
+  }
+}
+
+async function start() {
+  if (userID) {
+    try {
+      userLocation = (await getUser(userID)).location;
+    } catch {
+      userLocation = null;
+    }
+  }
+  try {
+    const restaurants = await getRestaurants();
+    const types = [...new Set(restaurants.map((restaurant) => restaurant.restaurantType).filter(Boolean))].sort();
+    types.forEach((type) => {
+      const option = document.createElement("option");
+      option.value = type;
+      option.textContent = cuisineLabel(type);
+      typeFilter.appendChild(option);
+    });
+    renderRestaurants(restaurants);
+  } catch (error) {
+    listMessage.textContent = error.message;
+  }
+}
+
+typeFilter.addEventListener("change", applyFilters);
+priceFilter.addEventListener("input", applyFilters);
+nameFilter.addEventListener("input", applyFilters);
+filters.addEventListener("reset", () => setTimeout(applyFilters));
+filters.addEventListener("submit", (event) => event.preventDefault());
+
 try {
   await postDiscount();
   await postLoyaltyDiscount()
 } catch (error) {
   console.error(error);
 }
-getRestaurants().then(async (data) => {
-  const userLocation = (await getUser(userID)).location;
-  const list = document.getElementById("list");
-
-  data.forEach(async ({ id, name, restaurantType, location, dishes }) => {
-    const card = document.createElement("restaurant-card");
-    card.setAttribute("id", id);
-    card.setAttribute("name", name);
-    card.setAttribute("type", restaurantType);
-    card.setAttribute("location", location.city);
-    const priceRange = getPriceRange(dishes);
-    card.setAttribute("priceRange", priceRange);
-    let { minutes } = await getDeliveryDurationMinutes(location, userLocation);
-    minutes = Math.round(minutes);
-    card.setAttribute("timeRange", `${minutes} Min`);
-    card.setAttribute("dishes", JSON.stringify(dishes));
-
-    list.appendChild(card);
-  });
-});
+start();

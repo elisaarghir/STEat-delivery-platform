@@ -1,5 +1,5 @@
-import { getOrderById } from '../../helpers/orders-api.js';
-import '../../components/order-tracking/order-tracking.js';
+import { getOrderById } from '../../helpers/orders-api.js?v=2';
+import '../../components/order-tracking/order-tracking.js?v=2';
 
 const id = new URLSearchParams(window.location.search).get('id');
 const message = document.querySelector('#tracking-message');
