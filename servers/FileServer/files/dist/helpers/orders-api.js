@@ -50,18 +50,6 @@ export async function getOrderById(id, userId) {
     return (await getOrders(userId)).find(order => order.deliveryInfos.deliveryId === id) ?? null;
 }
 
-function cancelledResolutionKey(deliveryId, userId) {
-    return `cancelled-resolution:${userId}:${deliveryId}`;
-}
-
-export function isResolutionCancelledLocally(deliveryId, userId) {
-    return localStorage.getItem(cancelledResolutionKey(deliveryId, userId)) === 'true';
-}
-
-export function cancelResolutionLocally(deliveryId, userId) {
-    localStorage.setItem(cancelledResolutionKey(deliveryId, userId), 'true');
-}
-
 async function requestIncident(deliveryId, userId, action) {
     const endpoint = action ? 'resolve' : 'status';
     const headers = { 'X-User-Id': userId };

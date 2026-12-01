@@ -18,11 +18,7 @@
         <p id="tracking-message" role="status">Order loading...</p>
         <order-tracking id="order-details" hidden>
             <div slot="resolution" class="resolution-content">
-                <div class="resolution-actions" hidden>
-                    <button class="resolution-button" type="button" data-action="CANCEL" aria-describedby="local-cancellation-note">Cancel order</button>
-                    <button class="resolution-button" type="button" data-action="REFUND">Ask for refund</button>
-                    <p id="local-cancellation-note">Cancel order closes this resolution in this browser only.</p>
-                </div>
+                <button id="ask-for-refund" class="resolution-button" type="button" hidden>Ask for refund</button>
                 <p id="resolution-status" role="status"></p>
             </div>
         </order-tracking>

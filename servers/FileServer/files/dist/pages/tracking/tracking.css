@@ -25,12 +25,11 @@ body {
 #tracking-message, #order-details { margin: 20px; }
 
 .resolution-content { display: grid; gap: 12px; }
-.resolution-actions { display: flex; flex-wrap: wrap; gap: 12px; }
-#local-cancellation-note { width: 100%; margin: 0; }
-.resolution-actions[hidden], #resolution-status:empty { display: none; }
+#resolution-status:empty { display: none; }
 #resolution-status { margin: 0; }
 
 .resolution-button {
+    justify-self: start;
     padding: 10px 16px;
     border: 3px solid black;
     border-radius: 6px;

@@ -37,7 +37,7 @@ template.innerHTML = `
         <p class="simulation-message" role="status"></p>
     </section>
     <section class="card resolution-card" aria-labelledby="resolution-title">
-        <h2 id="resolution-title" class="section-title">Order resolution</h2>
+        <h2 id="resolution-title" class="section-title">Resolution</h2>
         <slot name="resolution"></slot>
     </section>
     <section class="card">
