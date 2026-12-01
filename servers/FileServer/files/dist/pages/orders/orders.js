@@ -1,4 +1,4 @@
-import { getOrders, stageLabels, deliveryStage, getIncidentStatus } from '../../helpers/orders-api.js?v=2';
+import { getOrders, stageLabels, deliveryStage, getIncidentStatus, refundDeadline } from '../../helpers/orders-api.js?v=3';
 import { getDelivery } from '../../helpers/ps7-api.js';
 import { warnCourierAccepted } from '../../helpers/notice.js?v=2';
 import '../../components/order-card/order-card.js';
@@ -10,6 +10,7 @@ const currentList = document.querySelector('#current-orders');
 const pastList = document.querySelector('#past-orders');
 const lists = [resolutionList, currentList, pastList];
 const incidentStatuses = new Map();
+const deliveryDeadlines = new Map();
 
 let renderedOrders;
 
@@ -26,6 +27,7 @@ async function loadOrderStatus(order, userId) {
     const stage = deliveryStage(order.deliveryStatus, await ps7Status(order));
     const deliveryId = order.deliveryInfos.deliveryId;
     let incident = null;
+    let refundExpired = false;
     if (order.deliveryStatus === 'FAILED') {
         const key = `${userId}:${deliveryId}`;
         try {
@@ -34,9 +36,18 @@ async function loadOrderStatus(order, userId) {
         } catch {
             incident = incidentStatuses.get(key) ?? null;
         }
+        if (incident === 'REFUND_FAILED') {
+            let deadline = refundDeadline(order.timing?.failedAt) ?? deliveryDeadlines.get(deliveryId);
+            if (deadline == null && order.ps7Id) {
+                const delivery = await getDelivery(order.ps7Id).catch(() => null);
+                deadline = refundDeadline(null, delivery?.failedAt);
+                if (deadline !== null) deliveryDeadlines.set(deliveryId, deadline);
+            }
+            refundExpired = deadline != null && deadline <= Date.now();
+        }
     }
     return {
-        deliveryId, stage, incident, ps7Id: order.ps7Id, number: order.orderNumber,
+        deliveryId, stage, incident, refundExpired, ps7Id: order.ps7Id, number: order.orderNumber,
         restaurant: order.restaurant.name, time: order.deliveryInfos.time.slice(0, 5)
     };
 }
@@ -44,19 +55,20 @@ async function loadOrderStatus(order, userId) {
 function renderOrders(orders) {
     for (const list of lists) list.replaceChildren();
     for (const order of orders) {
-        const { deliveryId, stage, incident, number, restaurant, time } = order;
+        const { deliveryId, stage, incident, refundExpired, number, restaurant, time } = order;
         const item = document.createElement('li');
         const card = document.createElement('order-card');
         card.setAttribute('order-id', deliveryId);
         card.setAttribute('order-number', String(number));
         card.setAttribute('restaurant', restaurant);
-        const status = stageLabels[stage] ?? 'Unknown status';
+        const awaitingRefund = incident === 'REFUND_FAILED' && !refundExpired;
+        const status = awaitingRefund ? 'Waiting for resolution' : stageLabels[stage] ?? 'Unknown status';
         card.setAttribute('status', incident === 'CANCELLED_REFUNDED' ? `${status} · Refunded` : status);
         card.setAttribute('time', time);
         item.append(card);
 
         const finished = stage === 'SUCCESS' || stage === 'FAILED';
-        const list = incident === 'REFUND_FAILED' ? resolutionList : finished ? pastList : currentList;
+        const list = awaitingRefund ? resolutionList : finished ? pastList : currentList;
         list.append(item);
         if (stage === 'COURIER_ACCEPTED') {
             warnCourierAccepted(order.ps7Id, `A courier accepted your order #${number} from ${restaurant}.`);

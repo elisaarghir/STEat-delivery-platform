@@ -1,5 +1,5 @@
-import { getOrderById, getIncidentStatus, resolveIncident } from '../../helpers/orders-api.js?v=2';
-import '../../components/order-tracking/order-tracking.js?v=2';
+import { getOrderById, getIncidentStatus, resolveIncident } from '../../helpers/orders-api.js?v=3';
+import '../../components/order-tracking/order-tracking.js?v=3';
 
 const id = new URLSearchParams(window.location.search).get('id');
 const userId = localStorage.getItem('userId');
@@ -7,30 +7,38 @@ const message = document.querySelector('#tracking-message');
 const details = document.querySelector('#order-details');
 const refundButton = document.querySelector('#ask-for-refund');
 const resolutionStatus = document.querySelector('#resolution-status');
-const failureMessages = {
-    CLIENT_NOT_FOUND: 'The delivery was closed because the customer was absent.',
-    DELIVERY_POINT_UNREACHABLE: 'The courier could not reach the delivery address.',
-    NO_COURIER: 'No courier was available to complete the delivery.'
-};
-
 let delivery;
 let incident;
 let saving = false;
 let statusRequest = 0;
 let feedback = '';
+let deadlineTimer;
 
 function renderResolution() {
+    clearTimeout(deadlineTimer);
     const failed = delivery?.confirmedFailure === true;
     const customerAbsent = incident === 'CLOSED_NO_REFUND' || delivery?.failureReason === 'CLIENT_NOT_FOUND';
-    const canRequestRefund = failed && !customerAbsent && incident === 'REFUND_FAILED';
+    const refunded = incident === 'CANCELLED_REFUNDED';
+    const awaitingRefund = failed && !customerAbsent && incident === 'REFUND_FAILED';
+    const deadline = delivery?.deadline;
+    const remaining = deadline == null ? null : deadline - Date.now();
+    const canRequestRefund = awaitingRefund && remaining !== null && remaining > 0;
+    details.resolutionVisible = failed && (awaitingRefund || customerAbsent || refunded);
     refundButton.hidden = !canRequestRefund;
     refundButton.disabled = saving || !canRequestRefund;
 
     if (!failed) resolutionStatus.textContent = '';
-    else if (canRequestRefund) resolutionStatus.textContent = feedback;
-    else if (incident === 'CANCELLED_REFUNDED') resolutionStatus.textContent = 'Your refund was issued.';
-    else if (customerAbsent) resolutionStatus.textContent = failureMessages.CLIENT_NOT_FOUND;
-    else resolutionStatus.textContent = failureMessages[delivery.failureReason] ?? 'The delivery could not be completed.';
+    else if (refunded) resolutionStatus.textContent = 'Your refund was issued.';
+    else if (customerAbsent) resolutionStatus.textContent = 'The delivery was closed because the customer was absent.';
+    else if (awaitingRefund && saving) resolutionStatus.textContent = 'Submitting your request…';
+    else if (awaitingRefund && remaining === null) resolutionStatus.textContent = 'The refund deadline is unavailable.';
+    else if (awaitingRefund && !canRequestRefund) resolutionStatus.textContent = 'You did not ask for a refund.';
+    else if (canRequestRefund) {
+        const until = new Date(deadline).toLocaleTimeString('en-GB');
+        resolutionStatus.textContent = feedback || `You can ask for a refund until ${until}.`;
+    } else resolutionStatus.textContent = '';
+
+    if (canRequestRefund) deadlineTimer = setTimeout(renderResolution, remaining);
 }
 
 async function refreshIncident(retryIfMissing = false) {
@@ -55,6 +63,7 @@ details.addEventListener('delivery-stage-change', event => {
 });
 
 async function requestRefund() {
+    renderResolution();
     if (refundButton.hidden || refundButton.disabled) return;
     if (localStorage.getItem('userId') !== userId) {
         feedback = 'The active profile changed. Open the order again.';
@@ -63,7 +72,7 @@ async function requestRefund() {
     }
     saving = true;
     statusRequest++;
-    feedback = 'Submitting your request…';
+    feedback = '';
     renderResolution();
     try {
         incident = await resolveIncident(id, userId, 'REFUND');

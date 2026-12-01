@@ -50,6 +50,12 @@ export async function getOrderById(id, userId) {
     return (await getOrders(userId)).find(order => order.deliveryInfos.deliveryId === id) ?? null;
 }
 
+export function refundDeadline(orderFailedAt, deliveryFailedAt) {
+    const orderFailure = Date.parse(orderFailedAt);
+    const failure = Number.isFinite(orderFailure) ? orderFailure : Date.parse(deliveryFailedAt);
+    return Number.isFinite(failure) ? failure + 10 * 60 * 1000 : null;
+}
+
 async function requestIncident(deliveryId, userId, action) {
     const endpoint = action ? 'resolve' : 'status';
     const headers = { 'X-User-Id': userId };

@@ -1,4 +1,4 @@
-import { stageLabels, deliveryStage, getOrderById } from '../../helpers/orders-api.js?v=2';
+import { stageLabels, deliveryStage, getOrderById, refundDeadline } from '../../helpers/orders-api.js?v=3';
 import { getDelivery, getTracking, getRoute } from '../../helpers/ps7-api.js';
 import { warnCourierAccepted } from '../../helpers/notice.js?v=2';
 
@@ -59,6 +59,11 @@ class OrderTracking extends HTMLElement {
         super();
         this.attachShadow({ mode: 'open' }).append(template.content.cloneNode(true));
         this.bindSimulationSlider();
+    }
+
+    set resolutionVisible(visible) {
+        this.shadowRoot.querySelector('.resolution-card').hidden = !visible;
+        this.toggleAttribute('has-resolution', visible);
     }
 
     bindSimulationSlider() {
@@ -391,14 +396,13 @@ class OrderTracking extends HTMLElement {
         bar.setAttribute('aria-valuenow', Math.floor(progress));
         const stage = demo ? status : deliveryStage(waiting ? 'IN_PROGRESS' : orderStatus, this.delivery?.status);
         const failureReason = this.delivery?.failureReason;
-        const stageKey = stage === 'FAILED' ? `${stage}:${orderStatus}:${failureReason ?? ''}` : stage;
+        const deadline = stage === 'FAILED' ? refundDeadline(timing?.failedAt, this.delivery?.failedAt) : null;
+        const stageKey = stage === 'FAILED' ? `${stage}:${orderStatus}:${failureReason ?? ''}:${deadline ?? ''}` : stage;
         if (stageKey !== this.lastStage) {
             this.lastStage = stageKey;
             const confirmedFailure = orderStatus === 'FAILED';
-            root.querySelector('.resolution-card').hidden = !confirmedFailure;
-            this.toggleAttribute('has-resolution', confirmedFailure);
             this.dispatchEvent(new CustomEvent('delivery-stage-change', {
-                detail: { stage, confirmedFailure, failureReason }
+                detail: { stage, confirmedFailure, failureReason, deadline }
             }));
         }
         let detail = stageLabels[stage] ?? stageLabels[status] ?? 'Unknown status';
