@@ -5,8 +5,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Order Tracking</title>
+    <link rel="stylesheet" href="/helpers/action-button.css">
     <link rel="stylesheet" href="./tracking.css">
-    <script type="module" src="./tracking.js?v=2"></script>
+    <script type="module" src="./tracking.js?v=5"></script>
     <script src="/components/header/header.js" defer></script>
 </head>
 
@@ -16,7 +17,12 @@
         <h1 id="delivery-id" class="title">Order Tracking</h1>
         <a class="back" href="/pages/orders/">← Go back</a>
         <p id="tracking-message" role="status">Order loading...</p>
-        <order-tracking id="order-details" hidden></order-tracking>
+        <order-tracking id="order-details" hidden>
+            <div slot="resolution" class="resolution-content">
+                <button id="ask-for-refund" class="action-button" type="button" hidden>Ask for refund</button>
+                <p id="resolution-status" role="status"></p>
+            </div>
+        </order-tracking>
     </main>
 </body>
 

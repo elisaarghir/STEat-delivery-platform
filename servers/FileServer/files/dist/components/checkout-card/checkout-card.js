@@ -3,6 +3,7 @@ import { getQuote } from '../../helpers/ps7-api.js?v=2';
 const checkoutContent = `
   <template>
     <link rel="stylesheet" href="/components/checkout-card/checkout-card.css?v=5">
+    <link rel="stylesheet" href="/helpers/action-button.css">
     <link rel="stylesheet" href="/helpers/discount-visuals.css">
     <div class="checkout-card">
       <h2>Checkout</h2>
@@ -45,8 +46,8 @@ const checkoutContent = `
             <span class="popup-label">3. Summary</span>
             <ul class="summary"></ul>
             <p class="step-hint time-hint">Choose a delivery time.</p>
-            <button class="popup-btn validate-btn" disabled>Validate order</button>
-            <button class="popup-btn pay-btn" hidden>Approve and pay</button>
+            <button class="action-button validate-btn" disabled>Validate order</button>
+            <button class="action-button pay-btn" hidden>Approve and pay</button>
           </div>
 
           <div class="payment-loading" hidden role="status" aria-live="polite">

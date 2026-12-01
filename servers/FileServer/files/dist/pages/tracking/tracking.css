@@ -23,3 +23,8 @@ body {
 
 .back { display: inline-block; margin: 0 20px; color: black; font-weight: 700; }
 #tracking-message, #order-details { margin: 20px; }
+
+.resolution-content { display: grid; gap: 12px; }
+#ask-for-refund { justify-self: start; max-width: 100%; }
+#resolution-status:empty { display: none; }
+#resolution-status { margin: 0; }

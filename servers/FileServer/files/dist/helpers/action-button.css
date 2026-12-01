@@ -1,0 +1,27 @@
+.action-button {
+    cursor: pointer;
+    background: #ADD8E6;
+    color: black;
+    font: 900 1.2rem 'Epilogue', sans-serif;
+    text-transform: uppercase;
+    letter-spacing: -0.5px;
+    padding: 12px 36px;
+    border: 3px solid black;
+    border-radius: 10px;
+    box-shadow: 3px 3px 0 black;
+    transition: transform 0.1s, box-shadow 0.1s;
+}
+
+.action-button:hover:not(:disabled) {
+    transform: translate(2px, 2px);
+    box-shadow: 1px 1px 0 black;
+}
+
+.action-button:active:not(:disabled) {
+    transform: translate(3px, 3px);
+    box-shadow: none;
+}
+
+.action-button:focus-visible { outline: 3px solid blueviolet; outline-offset: 4px; }
+.action-button:disabled { cursor: not-allowed; opacity: 0.5; }
+.action-button[hidden] { display: none; }

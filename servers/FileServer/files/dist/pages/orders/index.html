@@ -6,13 +6,17 @@
         <title>My Orders</title>
         <link rel="stylesheet" href="./orders.css">
         <script src="/components/header/header.js" defer></script>
-        <script type="module" src="./orders.js?v=2"></script>
+        <script type="module" src="./orders.js?v=4"></script>
     </head>
     <body>
         <site-header></site-header>
         <main>
             <h1 class="title">My Orders</h1>
             <p id="orders-message" role="status">Loading orders…</p>
+            <section id="resolution-section" hidden>
+                <h2>Waiting for resolution ...</h2>
+                <ul id="resolution-orders"></ul>
+            </section>
             <section>
                 <h2>In Progress</h2>
                 <ul id="current-orders"></ul>

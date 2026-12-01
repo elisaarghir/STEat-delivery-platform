@@ -17,8 +17,7 @@ main > section > h2 {
     text-transform: uppercase;
 }
 
-#current-orders,
-#past-orders {
+main > section > ul {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 20px;
