@@ -1,6 +1,10 @@
+name: ps7
+
 services:
   ps7:
-    build: .
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
     image: ps7-delivery
     environment:
       STEAT_URL: http://steat:9001
@@ -12,7 +16,7 @@ services:
 
   steat:
     build:
-      context: ${COO_DIR:-docker/steat}
+      context: ${COO_DIR:-steat}
       dockerfile_inline: |
         FROM maven:3.9-eclipse-temurin-21 AS build
         WORKDIR /src
