@@ -1,0 +1,2376 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "PS7 Delivery Service",
+    "version": "1.0.0",
+    "description": "All the REST routes of the PS7 servers (CoreWCF, JSON).\n\nEvery server listens on its own port. The browser goes through the Gateway (port 8080):\n`/ps7/couriers`, `/ps7/orders`, `/ps7/tracking` and `/ps7/itinerary` go to Courier, Order, Tracking\nand Itinerary, any other `/ps7/...` path goes to Core, `/api/...` goes to STEat, and the rest goes to\nthe FileServer (port 8081). The Gateway removes the `/ps7` prefix before forwarding.\n\nErrors are returned with an HTTP status code and a JSON string with the message.\n\nEvents are also published on ActiveMQ (port 61616):\n- `delivery.jobs`: `NEW_JOB`, `JOB_TAKEN`, `JOB_EXPIRED` (Order, for all couriers);\n- `order.{orderId}`: `JOB_ACCEPTED`, `DELIVERED`, `FAILED` (Order, for one order);\n- `tracking.{followId}`: position updates and completion (Tracking).\n"
+  },
+  "servers": [
+    {
+      "url": "http://localhost:8080",
+      "description": "Gateway"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Core",
+      "description": "Port 8000. Entry point for clients, reached through the Gateway with the `/ps7` prefix."
+    },
+    {
+      "name": "Quote",
+      "description": "Port 8001. Delivery quotes, valid for 10 minutes and accepted only once."
+    },
+    {
+      "name": "Pricing",
+      "description": "Port 8002. Delivery price from the route legs, the items and the available couriers."
+    },
+    {
+      "name": "Order",
+      "description": "Port 8003. Delivery jobs, from PENDING to DELIVERED or FAILED."
+    },
+    {
+      "name": "Itinerary",
+      "description": "Port 8004. Fastest route, walking or walk + JCDecaux bike + walk."
+    },
+    {
+      "name": "Tracking",
+      "description": "Port 8005. Courier position during a delivery."
+    },
+    {
+      "name": "Courier",
+      "description": "Port 8006. Couriers, availability and assigned orders."
+    },
+    {
+      "name": "Cache",
+      "description": "Port 8007. Cache in front of JCDecaux and OpenRouteService."
+    }
+  ],
+  "paths": {
+    "/ps7/delivery/request": {
+      "post": {
+        "tags": [
+          "Core"
+        ],
+        "summary": "Ask for a delivery quote",
+        "description": "Direct call on Core is `POST http://localhost:8000/delivery/request`. Core forwards the request to Quote.",
+        "operationId": "askForDelivery",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuoteRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The quote",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryQuote"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/ps7/quotes/{quoteId}/accept": {
+      "post": {
+        "tags": [
+          "Core"
+        ],
+        "summary": "Accept a quote and create the delivery job",
+        "description": "Direct call on Core is `POST http://localhost:8000/quotes/{quoteId}/accept`.\nCore accepts the quote in Quote, then creates the job in Order (status PENDING).\n",
+        "operationId": "acceptQuote",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/QuoteId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The created delivery job",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryOrder"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "The quote was already accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "The quote has expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ps7/deliveries/{id}/get": {
+      "get": {
+        "tags": [
+          "Core"
+        ],
+        "summary": "Read a delivery job",
+        "description": "Direct call on Core is `GET http://localhost:8000/deliveries/{id}/get`. Core forwards it to Order.",
+        "operationId": "getDelivery",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrderId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The delivery job",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryOrder"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "502": {
+            "$ref": "#/components/responses/BadGateway"
+          }
+        }
+      }
+    },
+    "/ps7/deliveries/{id}/demo": {
+      "post": {
+        "tags": [
+          "Core"
+        ],
+        "summary": "Run the demo delivery",
+        "description": "Direct call on Core is `POST http://localhost:8000/deliveries/{id}/demo?readyAt=...`.\nCore forwards it to Order, which waits until `readyAt`, accepts the job with the demo courier,\nsends positions along the route for 5 seconds, then delivers the job.\n",
+        "operationId": "runDemoDeliveryThroughCore",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrderId"
+          },
+          {
+            "$ref": "#/components/parameters/ReadyAt"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The delivered job",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryOrder"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "502": {
+            "$ref": "#/components/responses/BadGateway"
+          }
+        }
+      }
+    },
+    "/quotes": {
+      "servers": [
+        {
+          "url": "http://localhost:8001",
+          "description": "Quote"
+        }
+      ],
+      "post": {
+        "tags": [
+          "Quote"
+        ],
+        "summary": "Create a quote",
+        "description": "Asks Itinerary for the route, Courier for the available couriers and Pricing for the price.",
+        "operationId": "createQuote",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuoteRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The quote",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryQuote"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "409": {
+            "description": "The requested delivery time is earlier than the earliest possible time",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/quotes/{id}": {
+      "servers": [
+        {
+          "url": "http://localhost:8001",
+          "description": "Quote"
+        }
+      ],
+      "get": {
+        "tags": [
+          "Quote"
+        ],
+        "summary": "Read a quote",
+        "operationId": "getQuote",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The quote",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryQuote"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "410": {
+            "description": "The quote has expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/quotes/{id}/accept": {
+      "servers": [
+        {
+          "url": "http://localhost:8001",
+          "description": "Quote"
+        }
+      ],
+      "post": {
+        "tags": [
+          "Quote"
+        ],
+        "summary": "Accept a quote",
+        "description": "A quote can be accepted only once and only before `validUntil`.",
+        "operationId": "acceptQuoteInQuote",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The accepted quote",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryQuote"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "The quote was already accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "The quote has expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/pricing/calculate": {
+      "servers": [
+        {
+          "url": "http://localhost:8002",
+          "description": "Pricing"
+        }
+      ],
+      "post": {
+        "tags": [
+          "Pricing"
+        ],
+        "summary": "Compute a delivery price",
+        "description": "price = max(MinimumPrice, BaseFee + walk km x WalkPricePerKilometer + bike km x BikePricePerKilometer\n+ PricePerAdditionalItem x (itemCount - 1)), multiplied by SingleCourierMultiplier when only one courier\nis available. The values are in `appsettings.json`.\n",
+        "operationId": "calculatePrice",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PricingRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The price",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PricingReply"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          }
+        }
+      }
+    },
+    "/orders": {
+      "servers": [
+        {
+          "url": "http://localhost:8003",
+          "description": "Order"
+        }
+      ],
+      "post": {
+        "tags": [
+          "Order"
+        ],
+        "summary": "Create a delivery job",
+        "description": "Saves the job as PENDING and publishes NEW_JOB on `delivery.jobs`.",
+        "operationId": "createOrder",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewOrderRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The created job",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryOrder"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Order"
+        ],
+        "summary": "List delivery jobs",
+        "operationId": "getOrders",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/OrderStatus"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The jobs",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DeliveryOrder"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          }
+        }
+      }
+    },
+    "/orders/{id}": {
+      "servers": [
+        {
+          "url": "http://localhost:8003",
+          "description": "Order"
+        }
+      ],
+      "get": {
+        "tags": [
+          "Order"
+        ],
+        "summary": "Read a delivery job",
+        "operationId": "getOrder",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrderId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The job",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryOrder"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/orders/{id}/details": {
+      "servers": [
+        {
+          "url": "http://localhost:8003",
+          "description": "Order"
+        }
+      ],
+      "get": {
+        "tags": [
+          "Order"
+        ],
+        "summary": "Job details for a courier",
+        "description": "Routes, pickup time and whether the courier can accept the job. The courier can carry at most\n`Jobs:MaxOrdersPerCourier` jobs (3), and every job, old and new, must still arrive before its deadline.\n",
+        "operationId": "getJobDetails",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrderId"
+          },
+          {
+            "name": "courierId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "lat",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          {
+            "name": "long",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The job details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/orders/{id}/accept": {
+      "servers": [
+        {
+          "url": "http://localhost:8003",
+          "description": "Order"
+        }
+      ],
+      "post": {
+        "tags": [
+          "Order"
+        ],
+        "summary": "A courier accepts a job",
+        "description": "Checks the job again like `details`, assigns it to the courier in Courier, changes it to ACCEPTED,\nstarts the tracking in Tracking, then publishes JOB_ACCEPTED and JOB_TAKEN.\nA failed step undoes the steps before it.\n",
+        "operationId": "acceptOrder",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrderId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptOrderRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The accepted job, with its followId",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryOrder"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "The job is no longer PENDING, the courier cannot take it, or a delivery would be late",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/orders/{id}/deliver": {
+      "servers": [
+        {
+          "url": "http://localhost:8003",
+          "description": "Order"
+        }
+      ],
+      "post": {
+        "tags": [
+          "Order"
+        ],
+        "summary": "Mark a job as delivered",
+        "description": "ACCEPTED to DELIVERED, completes the tracking, releases the courier and publishes DELIVERED.",
+        "operationId": "deliverOrder",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrderId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The delivered job",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryOrder"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/orders/{id}/fail": {
+      "servers": [
+        {
+          "url": "http://localhost:8003",
+          "description": "Order"
+        }
+      ],
+      "post": {
+        "tags": [
+          "Order"
+        ],
+        "summary": "Mark a job as failed",
+        "description": "ACCEPTED to FAILED, completes the tracking, releases the courier and publishes FAILED.",
+        "operationId": "failOrder",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrderId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FailOrderRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The failed job",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryOrder"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/orders/{id}/demo": {
+      "servers": [
+        {
+          "url": "http://localhost:8003",
+          "description": "Order"
+        }
+      ],
+      "post": {
+        "tags": [
+          "Order"
+        ],
+        "summary": "Run the demo delivery",
+        "description": "Waits until `readyAt`, accepts the job with the \"STEat demo courier\", sends positions along the\nroute to Tracking for 5 seconds, then delivers the job.\n",
+        "operationId": "runDemoDelivery",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrderId"
+          },
+          {
+            "$ref": "#/components/parameters/ReadyAt"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The delivered job",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryOrder"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "502": {
+            "$ref": "#/components/responses/BadGateway"
+          }
+        }
+      }
+    },
+    "/itinerary/itinerary": {
+      "servers": [
+        {
+          "url": "http://localhost:8004",
+          "description": "Itinerary"
+        }
+      ],
+      "post": {
+        "tags": [
+          "Itinerary"
+        ],
+        "summary": "Compute the fastest route",
+        "description": "Geocodes the addresses, takes the nearest open JCDecaux station with bikes from the origin and the\nnearest open station with free stands from the destination, then returns walk + bike + walk or a\ndirect walk, whichever is faster. All the external calls go through Cache.\n",
+        "operationId": "getItinerary",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ItineraryRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The route",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItineraryResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          }
+        }
+      }
+    },
+    "/tracking": {
+      "servers": [
+        {
+          "url": "http://localhost:8005",
+          "description": "Tracking"
+        }
+      ],
+      "post": {
+        "tags": [
+          "Tracking"
+        ],
+        "summary": "Start tracking a delivery",
+        "operationId": "startTracking",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartTrackingRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The new tracking, with its followId",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryTracking"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/tracking/{followId}": {
+      "servers": [
+        {
+          "url": "http://localhost:8005",
+          "description": "Tracking"
+        }
+      ],
+      "get": {
+        "tags": [
+          "Tracking"
+        ],
+        "summary": "Read a tracking",
+        "operationId": "getTracking",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/FollowId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The tracking",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryTracking"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/tracking/{followId}/position/update": {
+      "servers": [
+        {
+          "url": "http://localhost:8005",
+          "description": "Tracking"
+        }
+      ],
+      "post": {
+        "tags": [
+          "Tracking"
+        ],
+        "summary": "Update the courier position",
+        "operationId": "updatePosition",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/FollowId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Position"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The updated tracking",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryTracking"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/tracking/{followId}/complete": {
+      "servers": [
+        {
+          "url": "http://localhost:8005",
+          "description": "Tracking"
+        }
+      ],
+      "post": {
+        "tags": [
+          "Tracking"
+        ],
+        "summary": "Complete a tracking",
+        "operationId": "completeTracking",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/FollowId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The completed tracking",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryTracking"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "The tracking is already COMPLETED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/couriers": {
+      "servers": [
+        {
+          "url": "http://localhost:8006",
+          "description": "Courier"
+        }
+      ],
+      "post": {
+        "tags": [
+          "Courier"
+        ],
+        "summary": "Create a courier",
+        "operationId": "createCourier",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CourierDetails"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The created courier",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Courier"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Courier"
+        ],
+        "summary": "List couriers",
+        "operationId": "getCouriers",
+        "parameters": [
+          {
+            "name": "available",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The couriers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Courier"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          }
+        }
+      }
+    },
+    "/couriers/{id}": {
+      "servers": [
+        {
+          "url": "http://localhost:8006",
+          "description": "Courier"
+        }
+      ],
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/CourierId"
+        }
+      ],
+      "get": {
+        "tags": [
+          "Courier"
+        ],
+        "summary": "Read a courier",
+        "operationId": "getCourier",
+        "responses": {
+          "200": {
+            "description": "The courier",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Courier"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Courier"
+        ],
+        "summary": "Update a courier's name and phone",
+        "operationId": "updateCourier",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CourierDetails"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The updated courier",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Courier"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Courier"
+        ],
+        "summary": "Delete a courier",
+        "operationId": "deleteCourier",
+        "responses": {
+          "200": {
+            "description": "Deleted"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "The courier still has orders",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/couriers/{id}/availability": {
+      "servers": [
+        {
+          "url": "http://localhost:8006",
+          "description": "Courier"
+        }
+      ],
+      "post": {
+        "tags": [
+          "Courier"
+        ],
+        "summary": "Set a courier's availability",
+        "operationId": "setAvailability",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CourierId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AvailabilityRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The updated courier",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Courier"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/couriers/{id}/orders/assign": {
+      "servers": [
+        {
+          "url": "http://localhost:8006",
+          "description": "Courier"
+        }
+      ],
+      "post": {
+        "tags": [
+          "Courier"
+        ],
+        "summary": "Assign an order to a courier",
+        "operationId": "assignOrder",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CourierId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderAssignment"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The updated courier",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Courier"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "The courier is not available, or the order is already assigned to this courier",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/couriers/{id}/orders/release": {
+      "servers": [
+        {
+          "url": "http://localhost:8006",
+          "description": "Courier"
+        }
+      ],
+      "post": {
+        "tags": [
+          "Courier"
+        ],
+        "summary": "Release an order from a courier",
+        "operationId": "releaseOrder",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CourierId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderAssignment"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The updated courier",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Courier"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "The order is not assigned to this courier",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stations": {
+      "servers": [
+        {
+          "url": "http://localhost:8007",
+          "description": "Cache"
+        }
+      ],
+      "get": {
+        "tags": [
+          "Cache"
+        ],
+        "summary": "JCDecaux stations of a contract",
+        "description": "Cached for `Cache:StationsTtlSeconds` (60 s).",
+        "operationId": "getStations",
+        "parameters": [
+          {
+            "name": "contract",
+            "in": "query",
+            "required": true,
+            "example": "lyon",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The stations",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CachedStation"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "description": "Unknown JCDecaux contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
+          "502": {
+            "$ref": "#/components/responses/BadGateway"
+          }
+        }
+      }
+    },
+    "/geocode": {
+      "servers": [
+        {
+          "url": "http://localhost:8007",
+          "description": "Cache"
+        }
+      ],
+      "get": {
+        "tags": [
+          "Cache"
+        ],
+        "summary": "Address to coordinates",
+        "description": "OpenRouteService geocoding, cached for `Cache:GeocodeTtlHours` (24 h).",
+        "operationId": "geocode",
+        "parameters": [
+          {
+            "name": "text",
+            "in": "query",
+            "required": true,
+            "example": "10 rue de la Paix, 69002 Lyon",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The coordinates",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GeoPoint"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "description": "Address not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
+          "502": {
+            "$ref": "#/components/responses/BadGateway"
+          }
+        }
+      }
+    },
+    "/directions": {
+      "servers": [
+        {
+          "url": "http://localhost:8007",
+          "description": "Cache"
+        }
+      ],
+      "post": {
+        "tags": [
+          "Cache"
+        ],
+        "summary": "One route leg between two points",
+        "description": "OpenRouteService directions, cached for `Cache:DirectionsTtlMinutes` (30 min). The cache key uses\ncoordinates rounded to `Cache:CoordinateDecimals` (4) decimals.\n",
+        "operationId": "getDirections",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DirectionsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The route leg",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectionsReply"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "502": {
+            "$ref": "#/components/responses/BadGateway"
+          }
+        }
+      }
+    },
+    "/stats": {
+      "servers": [
+        {
+          "url": "http://localhost:8007",
+          "description": "Cache"
+        }
+      ],
+      "get": {
+        "tags": [
+          "Cache"
+        ],
+        "summary": "Cache statistics",
+        "operationId": "getStats",
+        "responses": {
+          "200": {
+            "description": "Hits, misses and entries",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CacheStats"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/cache": {
+      "servers": [
+        {
+          "url": "http://localhost:8007",
+          "description": "Cache"
+        }
+      ],
+      "delete": {
+        "tags": [
+          "Cache"
+        ],
+        "summary": "Empty the cache",
+        "operationId": "clearCache",
+        "responses": {
+          "200": {
+            "description": "The statistics after clearing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CacheStats"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "parameters": {
+      "Id": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string"
+        }
+      },
+      "QuoteId": {
+        "name": "quoteId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string"
+        }
+      },
+      "OrderId": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "CourierId": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "FollowId": {
+        "name": "followId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "ReadyAt": {
+        "name": "readyAt",
+        "in": "query",
+        "required": true,
+        "description": "When the food is ready, at most 1 minute in the future",
+        "schema": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "Invalid request",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorMessage"
+            }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "Not found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorMessage"
+            }
+          }
+        }
+      },
+      "Conflict": {
+        "description": "The resource is not in a state that allows this operation",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorMessage"
+            }
+          }
+        }
+      },
+      "BadGateway": {
+        "description": "A server or an external API behind this one failed or cannot be reached",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorMessage"
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "ErrorMessage": {
+        "type": "string",
+        "example": "Order '3f0c...' not found."
+      },
+      "Address": {
+        "type": "object",
+        "description": "Needs coordinates, or a street number, street name and postal code. The city is always needed.",
+        "properties": {
+          "streetNumber": {
+            "type": "string"
+          },
+          "streetName": {
+            "type": "string"
+          },
+          "postalCode": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          }
+        }
+      },
+      "Position": {
+        "type": "object",
+        "required": [
+          "lat",
+          "long"
+        ],
+        "properties": {
+          "lat": {
+            "type": "number",
+            "format": "double",
+            "minimum": -90,
+            "maximum": 90
+          },
+          "long": {
+            "type": "number",
+            "format": "double",
+            "minimum": -180,
+            "maximum": 180
+          }
+        }
+      },
+      "QuoteItem": {
+        "type": "object",
+        "required": [
+          "name",
+          "quantity"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "QuoteRequest": {
+        "type": "object",
+        "required": [
+          "items",
+          "restaurantAddress",
+          "userAddress",
+          "preparationTimeMinutes"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/components/schemas/QuoteItem"
+            }
+          },
+          "restaurantAddress": {
+            "$ref": "#/components/schemas/Address"
+          },
+          "userAddress": {
+            "$ref": "#/components/schemas/Address"
+          },
+          "preparationTimeMinutes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "requestedDeliveryTime": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "example": "2026-11-27T13:30:00+01:00"
+          }
+        }
+      },
+      "DeliveryQuote": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "price": {
+            "type": "number"
+          },
+          "currency": {
+            "type": "string",
+            "example": "EUR"
+          },
+          "estimatedDeliveryMinutes": {
+            "type": "integer"
+          },
+          "distanceMeters": {
+            "type": "number",
+            "format": "double"
+          },
+          "restaurantAddress": {
+            "$ref": "#/components/schemas/Address"
+          },
+          "userAddress": {
+            "$ref": "#/components/schemas/Address"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "validUntil": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "requestedDeliveryTime": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
+      "PricingLeg": {
+        "type": "object",
+        "required": [
+          "type",
+          "distance_meter"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "WALK",
+              "BIKE"
+            ]
+          },
+          "distance_meter": {
+            "type": "number"
+          }
+        }
+      },
+      "PricingRequest": {
+        "type": "object",
+        "required": [
+          "legs",
+          "itemCount",
+          "availableCouriers"
+        ],
+        "properties": {
+          "legs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PricingLeg"
+            }
+          },
+          "itemCount": {
+            "type": "integer"
+          },
+          "availableCouriers": {
+            "type": "integer"
+          }
+        }
+      },
+      "PricingReply": {
+        "type": "object",
+        "properties": {
+          "price": {
+            "type": "number"
+          },
+          "currency": {
+            "type": "string",
+            "example": "EUR"
+          }
+        }
+      },
+      "OrderStatus": {
+        "type": "string",
+        "enum": [
+          "PENDING",
+          "ACCEPTED",
+          "DELIVERED",
+          "FAILED"
+        ]
+      },
+      "DeliveryOrder": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "userAddress": {
+            "type": "string"
+          },
+          "restaurantAddress": {
+            "type": "string"
+          },
+          "distance": {
+            "type": "number",
+            "format": "double"
+          },
+          "price": {
+            "type": "number",
+            "format": "double"
+          },
+          "status": {
+            "$ref": "#/components/schemas/OrderStatus"
+          },
+          "courierId": {
+            "type": "string",
+            "nullable": true
+          },
+          "followId": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "deliveredAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "restaurantLocation": {
+            "$ref": "#/components/schemas/Address"
+          },
+          "userLocation": {
+            "$ref": "#/components/schemas/Address"
+          },
+          "deliverBy": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "failureReason": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "CLIENT_NOT_FOUND",
+              "DELIVERY_POINT_UNREACHABLE",
+              "NO_COURIER"
+            ]
+          },
+          "failedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
+      "NewOrderRequest": {
+        "type": "object",
+        "required": [
+          "userAddress",
+          "restaurantAddress"
+        ],
+        "properties": {
+          "userAddress": {
+            "type": "string"
+          },
+          "restaurantAddress": {
+            "type": "string"
+          },
+          "distance": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0
+          },
+          "price": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0
+          },
+          "restaurantLocation": {
+            "$ref": "#/components/schemas/Address"
+          },
+          "userLocation": {
+            "$ref": "#/components/schemas/Address"
+          },
+          "estimatedDeliveryMinutes": {
+            "type": "integer"
+          },
+          "requestedDeliveryTime": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
+      "AcceptOrderRequest": {
+        "type": "object",
+        "required": [
+          "courierId",
+          "lat",
+          "long"
+        ],
+        "properties": {
+          "courierId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "lat": {
+            "type": "number",
+            "format": "double"
+          },
+          "long": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "FailOrderRequest": {
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": [
+              "CLIENT_NOT_FOUND",
+              "DELIVERY_POINT_UNREACHABLE"
+            ]
+          }
+        }
+      },
+      "RouteLeg": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "WALK",
+              "BIKE"
+            ]
+          },
+          "distance_meter": {
+            "type": "number",
+            "format": "double"
+          },
+          "distance_sec": {
+            "type": "number",
+            "format": "double"
+          },
+          "geometryGeoJson": {
+            "type": "string",
+            "nullable": true,
+            "description": "GeoJSON LineString, coordinates as [longitude, latitude]"
+          }
+        }
+      },
+      "JobDetails": {
+        "type": "object",
+        "properties": {
+          "order": {
+            "$ref": "#/components/schemas/DeliveryOrder"
+          },
+          "routeToRestaurant": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RouteLeg"
+            }
+          },
+          "routeToClient": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RouteLeg"
+            }
+          },
+          "minutesToRestaurant": {
+            "type": "integer"
+          },
+          "pickupAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "otherJobsAtRestaurant": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "canAccept": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "Station": {
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "position": {
+            "$ref": "#/components/schemas/Position"
+          },
+          "status": {
+            "type": "string",
+            "example": "OPEN"
+          },
+          "available_bikes": {
+            "type": "integer"
+          },
+          "available_bike_stands": {
+            "type": "integer"
+          }
+        }
+      },
+      "ItineraryRequest": {
+        "type": "object",
+        "required": [
+          "destination"
+        ],
+        "description": "Give `origin` or `originPosition`.",
+        "properties": {
+          "origin": {
+            "$ref": "#/components/schemas/Address"
+          },
+          "originPosition": {
+            "$ref": "#/components/schemas/Position"
+          },
+          "destination": {
+            "$ref": "#/components/schemas/Address"
+          }
+        }
+      },
+      "ItineraryResponse": {
+        "type": "object",
+        "properties": {
+          "start_position": {
+            "$ref": "#/components/schemas/Station"
+          },
+          "end_position": {
+            "$ref": "#/components/schemas/Station"
+          },
+          "legs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RouteLeg"
+            }
+          },
+          "totalDistanceMeters": {
+            "type": "number",
+            "format": "double"
+          },
+          "totalDistanceSeconds": {
+            "type": "number",
+            "format": "double",
+            "description": "Total duration in seconds"
+          }
+        }
+      },
+      "DeliveryTracking": {
+        "type": "object",
+        "properties": {
+          "followId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "IN_PROGRESS",
+              "COMPLETED"
+            ]
+          },
+          "position": {
+            "$ref": "#/components/schemas/Position"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "completedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
+      "StartTrackingRequest": {
+        "type": "object",
+        "required": [
+          "orderId"
+        ],
+        "properties": {
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "Courier": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "available": {
+            "type": "boolean"
+          },
+          "currentOrderIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "CourierDetails": {
+        "type": "object",
+        "required": [
+          "name",
+          "phone"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          }
+        }
+      },
+      "AvailabilityRequest": {
+        "type": "object",
+        "required": [
+          "available"
+        ],
+        "properties": {
+          "available": {
+            "type": "boolean"
+          }
+        }
+      },
+      "OrderAssignment": {
+        "type": "object",
+        "required": [
+          "orderId"
+        ],
+        "properties": {
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "GeoPoint": {
+        "type": "object",
+        "properties": {
+          "lat": {
+            "type": "number",
+            "format": "double"
+          },
+          "lng": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "CachedStation": {
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "position": {
+            "$ref": "#/components/schemas/GeoPoint"
+          },
+          "status": {
+            "type": "string"
+          },
+          "available_bikes": {
+            "type": "integer"
+          },
+          "available_bike_stands": {
+            "type": "integer"
+          }
+        }
+      },
+      "DirectionsRequest": {
+        "type": "object",
+        "required": [
+          "profile",
+          "start",
+          "end"
+        ],
+        "properties": {
+          "profile": {
+            "type": "string",
+            "enum": [
+              "foot-walking",
+              "cycling-regular"
+            ]
+          },
+          "start": {
+            "$ref": "#/components/schemas/GeoPoint"
+          },
+          "end": {
+            "$ref": "#/components/schemas/GeoPoint"
+          }
+        }
+      },
+      "DirectionsReply": {
+        "type": "object",
+        "properties": {
+          "profile": {
+            "type": "string"
+          },
+          "distanceMeters": {
+            "type": "number",
+            "format": "double"
+          },
+          "durationSeconds": {
+            "type": "number",
+            "format": "double"
+          },
+          "geometryGeoJson": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "CacheStats": {
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": "integer"
+          },
+          "hits": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "misses": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "hitRate": {
+            "type": "number",
+            "format": "double"
+          },
+          "expiredRemoved": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "stationsEntries": {
+            "type": "integer"
+          },
+          "geocodeEntries": {
+            "type": "integer"
+          },
+          "directionsEntries": {
+            "type": "integer"
+          }
+        }
+      }
+    }
+  }
+}
