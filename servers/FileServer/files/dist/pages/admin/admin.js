@@ -1,4 +1,4 @@
-const API = '/api/admin';
+const API = `${API_URL}/api/admin`;
 const REFRESH_MS = 2000;
 
 const types = {

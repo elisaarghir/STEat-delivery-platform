@@ -1,7 +1,7 @@
 // Suggestions du backend COO (Java), via la gateway : même origine, chemins relatifs /api/...
 // Le front garde son panier en local : à chaque changement, on rejoue le panier dans une
 // commande du backend puis on demande GET /api/order/{id}/recommendations.
-const API = '/api';
+const API = `${API_URL}/api`;
 
 async function getJson(url, options) {
     const response = await fetch(url, options);

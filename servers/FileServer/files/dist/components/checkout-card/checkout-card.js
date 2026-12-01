@@ -62,7 +62,7 @@ const checkoutContent = `
 `;
 
 async function getUserData(userId) {
-  const response = await fetch(`/api/user/${userId}/get`);
+  const response = await fetch(`${API_URL}/api/user/${userId}/get`);
   if (!response.ok) {
     throw new Error("Failed to fetch user data");
   }
@@ -368,7 +368,7 @@ class CheckoutCard extends HTMLElement {
   }
 
   async #createOrder(userId, restaurantId) {
-    const response = await fetch("/api/order/create", {
+    const response = await fetch(`${API_URL}/api/order/create`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json"
@@ -386,7 +386,7 @@ class CheckoutCard extends HTMLElement {
   }
 
   async #addDish(orderId, name, quantity) {
-    const response = await fetch(`/api/order/${orderId}/dish/add`, {
+    const response = await fetch(`${API_URL}/api/order/${orderId}/dish/add`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json"
@@ -402,7 +402,7 @@ class CheckoutCard extends HTMLElement {
   }
 
   async postPayment(orderId) {
-    const response = await fetch(`/api/payment/${orderId}/pay`, {
+    const response = await fetch(`${API_URL}/api/payment/${orderId}/pay`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json"
@@ -417,7 +417,7 @@ class CheckoutCard extends HTMLElement {
   }
 
   async postValidation(orderId) {
-    const response = await fetch(`/api/order/${orderId}/validate`, {
+    const response = await fetch(`${API_URL}/api/order/${orderId}/validate`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json"
@@ -432,7 +432,7 @@ class CheckoutCard extends HTMLElement {
   }
 
   async postDeliveryTime(orderId, time) {
-    const response = await fetch(`/api/delivery/${orderId}/time`, {
+    const response = await fetch(`${API_URL}/api/delivery/${orderId}/time`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json"
@@ -448,7 +448,7 @@ class CheckoutCard extends HTMLElement {
   }
 
   async postLocation(orderId, location) {
-    const response = await fetch(`/api/delivery/${orderId}/location`, {
+    const response = await fetch(`${API_URL}/api/delivery/${orderId}/location`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json"
@@ -464,7 +464,7 @@ class CheckoutCard extends HTMLElement {
   }
 
   async getDeliveryTimes(orderId) {
-    const response = await fetch(`/api/delivery/${orderId}/times`, {
+    const response = await fetch(`${API_URL}/api/delivery/${orderId}/times`, {
       method: "GET",
       headers: {
         "Content-Type": "application/json"
@@ -479,7 +479,7 @@ class CheckoutCard extends HTMLElement {
   }
 
   async getDeliveryLocations() {
-    const response = await fetch("/api/delivery/locations");
+    const response = await fetch(`${API_URL}/api/delivery/locations`);
     const body = await response.json().catch(() => null);
     if (!response.ok) {
       throw new Error(body?.error ?? body?.message ?? `Request failed (${response.status})`);
@@ -488,7 +488,7 @@ class CheckoutCard extends HTMLElement {
   }
 
   async getDeliveryPrice(place) {
-    const response = await fetch("/api/catalog/get");
+    const response = await fetch(`${API_URL}/api/catalog/get`);
     const restaurants = await response.json().catch(() => null);
     if (!response.ok) {
       throw new Error(restaurants?.error ?? `Request failed (${response.status})`);
@@ -500,7 +500,7 @@ class CheckoutCard extends HTMLElement {
       .map(({ dish, quantity }) => ({ name: dish.name, quantity }));
     const [quote, order] = await Promise.all([
       getQuote(restaurant.location, place, items),
-      fetch(`/api/order/${this.#orderId}/get`).then((r) => r.ok ? r.json() : null)
+      fetch(`${API_URL}/api/order/${this.#orderId}/get`).then((r) => r.ok ? r.json() : null)
     ]);
     const dishesTotal = order?.totalPrice ?? this.total;
     return {

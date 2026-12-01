@@ -24,7 +24,7 @@
 
   function getDiscountRestaurantId() {
     if (!discountRestaurantIdPromise) {
-      discountRestaurantIdPromise = fetch(`/api/user/${encodeURIComponent(staffId)}/get`)
+      discountRestaurantIdPromise = fetch(`${API_URL}/api/user/${encodeURIComponent(staffId)}/get`)
         .then((response) => {
           if (!response.ok) throw new Error("Failed to fetch discount restaurant");
           return response.json();

@@ -36,7 +36,7 @@ function compareOrdersByDateDesc(a, b) {
 
 export async function getOrders(userId = localStorage.getItem('userId')) {
     if (!userId) throw new Error('Select a user in Profile to view your orders.');
-    const orders = await request(`/api/order/history/${encodeURIComponent(userId)}`);
+    const orders = await request(`${API_URL}/api/order/history/${encodeURIComponent(userId)}`);
     return orders
         .slice()
         .sort(compareOrdersByDateDesc)
@@ -73,7 +73,7 @@ async function requestIncident(deliveryId, userId, action) {
         options.body = JSON.stringify({ action });
     }
 
-    const response = await fetch(`/api/incident/${encodeURIComponent(deliveryId)}/${endpoint}`, options);
+    const response = await fetch(`${API_URL}/api/incident/${encodeURIComponent(deliveryId)}/${endpoint}`, options);
     const incident = await response.json().catch(() => null);
     if (!response.ok) throw new Error(incident?.error ?? `COO: HTTP ${response.status}`);
     return incident?.status ?? null;

@@ -30,7 +30,7 @@ if (!userID) {
 }
 
 async function getUser(id) {
-  const response = await fetch(`/api/user/${id}/get`);
+  const response = await fetch(`${API_URL}/api/user/${id}/get`);
   if (!response.ok) {
     throw new Error("Failed to fetch user");
   }
@@ -39,7 +39,7 @@ async function getUser(id) {
 }
 
 async function getRestaurants() {
-  const response = await fetch("/api/catalog/get");
+  const response = await fetch(`${API_URL}/api/catalog/get`);
 
   if (!response.ok) {
     throw new Error("Failed to fetch restaurants");
@@ -52,7 +52,7 @@ async function getRestaurants() {
 
 const discount = window.discountVisual.discount;
 async function postDiscount() {
-  const response = await fetch("/api/catalog/discount", {
+  const response = await fetch(`${API_URL}/api/catalog/discount`, {
     method: "POST",
     headers: {
       "X-User-Id": staffId,
@@ -68,7 +68,7 @@ async function postDiscount() {
 
 const loyaltyDiscount = { amount: 20, nbPreviousOrder: 3 };
 async function postLoyaltyDiscount() {
-  const response = await fetch("/api/catalog/loyalty-discount", {
+  const response = await fetch(`${API_URL}/api/catalog/loyalty-discount`, {
     method: "POST",
     headers: {
       "X-User-Id": staffId,
@@ -83,7 +83,7 @@ async function postLoyaltyDiscount() {
 }
 
 async function getDeliveryDurationMinutes(origin, destination) {
-  const response = await fetch('/ps7/itinerary/itinerary', {
+  const response = await fetch(`${API_URL}/ps7/itinerary/itinerary`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ origin, destination }),
@@ -118,7 +118,7 @@ async function searchRestaurants() {
   if (typeFilter.value) params.set("type", typeFilter.value);
   const maxPrice = Number.parseFloat(priceFilter.value);
   if (Number.isFinite(maxPrice) && maxPrice >= 0) params.set("maxPrice", String(maxPrice));
-  const response = await fetch(`/api/catalog/search?${params}`);
+  const response = await fetch(`${API_URL}/api/catalog/search?${params}`);
   const body = await response.json().catch(() => null);
   if (!response.ok) {
     throw new Error(body?.error ?? `Search failed (${response.status})`);
