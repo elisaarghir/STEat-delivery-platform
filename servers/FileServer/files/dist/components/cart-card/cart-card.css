@@ -198,8 +198,12 @@
         width: fit-content;
     }
 
-    .total::before {
-        content: "TOTAL: ";
+    .time[hidden] {
+        display: none;
+    }
+
+    .total::before,
+    .time::before {
         font: 700 9px var(--font-mono);
         text-transform: uppercase;
         letter-spacing: 0.1em;
@@ -207,13 +211,12 @@
         color: var(--grey);
     }
 
+    .total::before {
+        content: "TOTAL: ";
+    }
+
     .time::before {
         content: "EST. TIME: ";
-        font: 700 9px var(--font-mono);
-        text-transform: uppercase;
-        letter-spacing: 0.1em;
-        margin-right: 6px;
-        color: var(--grey);
     }
 
     .checkout {

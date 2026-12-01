@@ -219,13 +219,8 @@ ul,
     color: var(--grey);
 }
 
-.time::before {
-    content: "EST. TIME: ";
-    font: 700 9px var(--font-mono);
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
-    margin-right: 6px;
-    color: var(--grey);
+.time[hidden] {
+    display: none;
 }
 
 

@@ -18,7 +18,7 @@ const cartContent = `
         </li>
       </template>
       <p class="total"></p>
-      <p class="time"></p>
+      <p class="time" title="Estimated time until the order is ready" hidden></p>
       <button class="checkout">Checkout</button>
     </div>
   </template>
@@ -26,6 +26,7 @@ const cartContent = `
 
 class CartCard extends HTMLElement {
   #items = new Map();
+  #estimateRequest = null;
 
   constructor() {
     super();
@@ -55,12 +56,6 @@ class CartCard extends HTMLElement {
     let sum = 0;
     for (const { dish, quantity } of this.#items.values()) sum += dish.cost * quantity;
     return sum;
-  }
-
-  get time() {
-    let time = 0;
-    for (const { dish, quantity } of this.#items.values()) time += dish.preparationTime * quantity;
-    return time;
   }
 
   #load() {
@@ -97,7 +92,46 @@ class CartCard extends HTMLElement {
     this.shadowRoot.querySelector(".total").replaceChildren(
       window.discountVisual.createTotalPriceDisplay(items),
     );
-    this.shadowRoot.querySelector(".time").textContent = this.time + ' min';
+    this.#renderEstimate(items);
+  }
+
+  async #renderEstimate(items) {
+    this.#estimateRequest?.abort();
+    const estimate = this.shadowRoot.querySelector(".time");
+    const restaurantId = items[0]?.dish.restaurantId;
+    estimate.hidden = !restaurantId || items.some(({ dish }) => dish.restaurantId !== restaurantId);
+    if (estimate.hidden) return;
+
+    const request = new AbortController();
+    this.#estimateRequest = request;
+    estimate.textContent = "…";
+    await new Promise(resolve => setTimeout(resolve, 150));
+    if (request.signal.aborted) return;
+
+    try {
+      const response = await fetch(`${window.API_URL ?? ""}/api/order/preparation-estimate`, {
+        method: "POST",
+        signal: request.signal,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          restaurantId,
+          items: items.map(({ dish, quantity }) => ({ dishName: dish.name.trim(), amount: Number(quantity) }))
+        })
+      });
+      if (request.signal.aborted) return;
+      if (response.status === 409) {
+        estimate.textContent = "No kitchen availability for this order";
+        return;
+      }
+      if (!response.ok) throw new Error("Preparation estimate unavailable");
+      const { minutes } = await response.json();
+      if (request.signal.aborted) return;
+      estimate.textContent = `${minutes} min`;
+      const formatter = await import("/helpers/duration.js").catch(() => null);
+      if (formatter && !request.signal.aborted) estimate.textContent = formatter.formatMinutes(minutes);
+    } catch {
+      if (!request.signal.aborted) estimate.textContent = "Could not load estimate";
+    }
   }
 
   increase(dish) {

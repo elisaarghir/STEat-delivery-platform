@@ -24,7 +24,7 @@ const checkoutContent = `
 
       <div class="summary-row">
         <p class="total"></p>
-        <p class="time"></p>
+        <p class="time" hidden></p>
       </div>
 
 
@@ -39,6 +39,7 @@ const checkoutContent = `
 
           <div class="time-step" hidden>
             <span class="popup-label">2. Delivery time</span>
+            <p class="step-hint preparation-hint" hidden></p>
             <div class="delivery-times"></div>
           </div>
 
@@ -173,6 +174,7 @@ class CheckoutCard extends HTMLElement {
     this.#el(".validate-btn").hidden = false;
     this.#el(".validate-btn").disabled = true;
     this.#el(".pay-btn").hidden = true;
+    this.#showPreparationEstimate();
     this.#showMessage("");
   }
 
@@ -193,7 +195,7 @@ class CheckoutCard extends HTMLElement {
     if (this.#validated) return;
     this.#run("Loading delivery times and price...", async () => {
       await this.postLocation(this.#orderId, place);
-      const [times, price] = await Promise.all([
+      const [{ times, readyAt }, price] = await Promise.all([
         this.getDeliveryTimes(this.#orderId),
         this.getDeliveryPrice(place)
       ]);
@@ -203,6 +205,7 @@ class CheckoutCard extends HTMLElement {
       this.#el(".delivery-places").querySelectorAll(".place-btn")
         .forEach((b) => b.classList.toggle("selected", b === button));
       this.#el(".place-hint").hidden = true;
+      this.#showPreparationEstimate(readyAt);
       this.#renderTimes(times);
       this.#el(".time-step").hidden = false;
       this.#el(".summary-step").hidden = false;
@@ -211,6 +214,16 @@ class CheckoutCard extends HTMLElement {
         this.#showMessage("No delivery time is available for this place today. Choose another place.");
       }
     });
+  }
+
+  #showPreparationEstimate(readyAt) {
+    const text = readyAt ? `Ready around ${new Date(readyAt).toLocaleString("en-GB", {
+      weekday: "short", hour: "2-digit", minute: "2-digit"
+    })}` : "";
+    for (const element of this.shadowRoot.querySelectorAll(".time, .preparation-hint")) {
+      element.textContent = text;
+      element.hidden = !text;
+    }
   }
 
   #renderTimes(times) {
@@ -303,16 +316,6 @@ class CheckoutCard extends HTMLElement {
     return sum;
   }
 
-  get time() {
-    let time = 0;
-    for (const { dish, quantity } of this.#items.values()) {
-      if (dish && dish.preparationTime != null) {
-        time += dish.preparationTime * quantity;
-      }
-    }
-    return time;
-  }
-
   async #loadUser() {
     const userId = localStorage.getItem("userId");
     if (!userId) throw new Error("Select a user in Profile before placing an order.");
@@ -360,11 +363,10 @@ class CheckoutCard extends HTMLElement {
     }
 
     const totalEl = this.shadowRoot.querySelector(".total");
-    const timeEl = this.shadowRoot.querySelector(".time");
     if (totalEl) {
       totalEl.replaceChildren(window.discountVisual.createTotalPriceDisplay(Array.from(this.#items.values())));
     }
-    if (timeEl) timeEl.textContent = `${this.time} min`;
+    this.#showPreparationEstimate();
   }
 
   async #createOrder(userId, restaurantId) {
@@ -475,7 +477,7 @@ class CheckoutCard extends HTMLElement {
     if (!response.ok) {
       throw new Error(body?.error ?? body?.message ?? `Request failed (${response.status})`);
     }
-    return body;
+    return { times: body, readyAt: response.headers.get("X-Preparation-Ready-At") };
   }
 
   async getDeliveryLocations() {
