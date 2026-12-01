@@ -386,6 +386,10 @@ class OrderTracking extends HTMLElement {
         const bar = root.querySelector('.bar');
         bar.setAttribute('aria-valuenow', Math.floor(progress));
         const stage = demo ? status : deliveryStage(waiting ? 'IN_PROGRESS' : orderStatus, this.delivery?.status);
+        if (stage !== this.lastStage) {
+            this.lastStage = stage;
+            this.dispatchEvent(new CustomEvent('delivery-stage-change', { detail: stage }));
+        }
         let detail = stageLabels[stage] ?? stageLabels[status] ?? 'Unknown status';
         if (failed && Number.isFinite(failure)) detail += ` at ${clock(failure)}`;
         else if (!demo && Number.isFinite(stageRemaining) && active) {
