@@ -1,75 +1,77 @@
-import { getOrderById, getIncidentStatus, resolveIncident } from '../../helpers/orders-api.js?v=2';
+import { getOrderById, getIncidentStatus, resolveIncident, isResolutionCancelledLocally, cancelResolutionLocally } from '../../helpers/orders-api.js?v=2';
 import '../../components/order-tracking/order-tracking.js?v=2';
 
 const id = new URLSearchParams(window.location.search).get('id');
 const userId = localStorage.getItem('userId');
 const message = document.querySelector('#tracking-message');
 const details = document.querySelector('#order-details');
-const resolveButton = document.querySelector('#resolve-order');
+const resolutionActions = document.querySelector('.resolution-actions');
 const resolutionStatus = document.querySelector('#resolution-status');
-const dialog = document.querySelector('#resolution-dialog');
-const dialogMessage = document.querySelector('#resolution-message');
-const cancelButton = dialog.querySelector('[data-action="CANCEL"]');
-const refundButton = dialog.querySelector('[data-action="REFUND"]');
+const buttons = resolutionActions.querySelectorAll('button[data-action]');
 const closedStatuses = {
     CANCELLED_REFUNDED: 'Refund confirmed.',
-    CLOSED_NO_REFUND: 'Incident closed without a refund.'
+    CLOSED_NO_REFUND: 'The delivery was closed because the customer was absent.'
 };
 
-let stage;
+let delivery;
 let incident;
 let saving = false;
 let statusRequest = 0;
+let feedback = '';
 
 function renderResolution() {
-    const canCancel = incident === null && ['PENDING', 'PREPARING', 'IN_PROGRESS', 'WAITING_COURIER', 'COURIER_ACCEPTED'].includes(stage);
-    const canRefund = incident === 'REFUND_FAILED' && stage !== 'SUCCESS';
-    resolveButton.hidden = !canCancel && !canRefund;
-    cancelButton.disabled = saving || !canCancel;
-    refundButton.disabled = saving || !canRefund;
-    resolutionStatus.textContent = closedStatuses[incident] ?? '';
-    resolutionStatus.hidden = !resolutionStatus.textContent;
+    const closedOutcome = closedStatuses[incident]
+        ?? (delivery?.failureReason === 'CLIENT_NOT_FOUND' ? closedStatuses.CLOSED_NO_REFUND : '');
+    const canResolve = !closedOutcome && delivery?.confirmedFailure && incident === 'REFUND_FAILED';
+    const cancelledLocally = canResolve && isResolutionCancelledLocally(id, userId);
+    const awaitingChoice = canResolve && !cancelledLocally;
+    const outcome = closedOutcome || (cancelledLocally ? 'Order cancelled' : '');
+    details.toggleAttribute('has-resolution', delivery?.stage === 'FAILED' && (awaitingChoice || Boolean(outcome)));
+    resolutionActions.hidden = !awaitingChoice;
+    for (const button of buttons) button.disabled = saving || !awaitingChoice;
+    resolutionStatus.textContent = outcome || feedback;
 }
 
 async function refreshIncident() {
     const request = ++statusRequest;
     const status = await getIncidentStatus(id, userId).catch(() => undefined);
-    if (request === statusRequest) {
+    if (request === statusRequest && status !== undefined) {
         incident = status;
         renderResolution();
     }
 }
 
 details.addEventListener('delivery-stage-change', event => {
-    stage = event.detail;
+    delivery = event.detail;
     renderResolution();
-    if (!saving) refreshIncident();
-});
-
-resolveButton.addEventListener('click', async () => {
-    dialogMessage.textContent = '';
-    dialog.showModal();
-    await refreshIncident();
-    if (incident === undefined && dialog.open) {
-        dialogMessage.textContent = 'Resolution options are temporarily unavailable.';
-    }
+    if (delivery.stage === 'FAILED' && !saving) refreshIncident();
 });
 
 async function submitResolution(button) {
     if (saving || button.disabled) return;
     if (localStorage.getItem('userId') !== userId) {
-        dialogMessage.textContent = 'The active profile changed. Open the order again.';
+        feedback = 'The active profile changed. Open the order again.';
+        renderResolution();
+        return;
+    }
+    if (button.dataset.action === 'CANCEL') {
+        try {
+            cancelResolutionLocally(id, userId);
+        } catch {
+            feedback = 'The cancellation could not be saved in this browser.';
+        }
+        renderResolution();
         return;
     }
     saving = true;
     statusRequest++;
+    feedback = 'Submitting your request…';
     renderResolution();
-    dialogMessage.textContent = 'Submitting your request…';
     try {
-        incident = await resolveIncident(id, userId, button.dataset.action);
-        dialogMessage.textContent = closedStatuses[incident] ?? 'Resolution submitted.';
+        incident = await resolveIncident(id, userId, 'REFUND');
+        feedback = '';
     } catch (error) {
-        dialogMessage.textContent = error.message;
+        feedback = error.message;
         await refreshIncident();
     } finally {
         saving = false;
@@ -77,7 +79,7 @@ async function submitResolution(button) {
     }
 }
 
-for (const button of [cancelButton, refundButton]) {
+for (const button of buttons) {
     button.addEventListener('click', () => submitResolution(button));
 }
 

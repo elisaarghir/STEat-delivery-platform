@@ -15,21 +15,17 @@
     <main>
         <h1 id="delivery-id" class="title">Order Tracking</h1>
         <a class="back" href="/pages/orders/">← Go back</a>
-        <button id="resolve-order" class="resolution-button" type="button" aria-haspopup="dialog" hidden>Resolve order</button>
-        <p id="resolution-status" role="status" hidden></p>
         <p id="tracking-message" role="status">Order loading...</p>
-        <order-tracking id="order-details" hidden></order-tracking>
-        <dialog id="resolution-dialog" aria-labelledby="resolution-title">
-            <h2 id="resolution-title">Resolve order</h2>
-            <div class="resolution-actions">
-                <button class="resolution-button" type="button" data-action="CANCEL">Cancel order</button>
-                <button class="resolution-button" type="button" data-action="REFUND">Request refund</button>
+        <order-tracking id="order-details" hidden>
+            <div slot="resolution" class="resolution-content">
+                <div class="resolution-actions" hidden>
+                    <button class="resolution-button" type="button" data-action="CANCEL" aria-describedby="local-cancellation-note">Cancel order</button>
+                    <button class="resolution-button" type="button" data-action="REFUND">Ask for refund</button>
+                    <p id="local-cancellation-note">Cancel order closes this resolution in this browser only.</p>
+                </div>
+                <p id="resolution-status" role="status"></p>
             </div>
-            <p id="resolution-message" role="status"></p>
-            <form method="dialog">
-                <button class="resolution-close" type="submit" autofocus>Close</button>
-            </form>
-        </dialog>
+        </order-tracking>
     </main>
 </body>
 

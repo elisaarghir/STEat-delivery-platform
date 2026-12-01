@@ -1,4 +1,4 @@
-import { getOrders, stageLabels, deliveryStage, getIncidentStatus } from '../../helpers/orders-api.js?v=2';
+import { getOrders, stageLabels, deliveryStage, getIncidentStatus, isResolutionCancelledLocally } from '../../helpers/orders-api.js?v=2';
 import { getDelivery } from '../../helpers/ps7-api.js';
 import { warnCourierAccepted } from '../../helpers/notice.js?v=2';
 import '../../components/order-card/order-card.js';
@@ -27,8 +27,9 @@ async function loadOrderStatus(order, userId) {
     const incident = stage === 'FAILED'
         ? await getIncidentStatus(deliveryId, userId).catch(() => null)
         : null;
+    const cancelledLocally = incident === 'REFUND_FAILED' && isResolutionCancelledLocally(deliveryId, userId);
     return {
-        deliveryId, stage, incident, ps7Id: order.ps7Id, number: order.orderNumber,
+        deliveryId, stage, incident, cancelledLocally, ps7Id: order.ps7Id, number: order.orderNumber,
         restaurant: order.restaurant.name, time: order.deliveryInfos.time.slice(0, 5)
     };
 }
@@ -36,19 +37,19 @@ async function loadOrderStatus(order, userId) {
 function renderOrders(orders) {
     for (const list of lists) list.replaceChildren();
     for (const order of orders) {
-        const { deliveryId, stage, incident, number, restaurant, time } = order;
+        const { deliveryId, stage, incident, cancelledLocally, number, restaurant, time } = order;
         const item = document.createElement('li');
         const card = document.createElement('order-card');
         card.setAttribute('order-id', deliveryId);
         card.setAttribute('order-number', String(number));
         card.setAttribute('restaurant', restaurant);
-        const status = stageLabels[stage] ?? 'Unknown status';
+        const status = cancelledLocally ? 'Order cancelled' : stageLabels[stage] ?? 'Unknown status';
         card.setAttribute('status', incident === 'CANCELLED_REFUNDED' ? `${status} · Refunded` : status);
         card.setAttribute('time', time);
         item.append(card);
 
         const finished = stage === 'SUCCESS' || stage === 'FAILED';
-        const list = incident === 'REFUND_FAILED' ? resolutionList : finished ? pastList : currentList;
+        const list = incident === 'REFUND_FAILED' && !cancelledLocally ? resolutionList : finished ? pastList : currentList;
         list.append(item);
         if (stage === 'COURIER_ACCEPTED') {
             warnCourierAccepted(order.ps7Id, `A courier accepted your order #${number} from ${restaurant}.`);

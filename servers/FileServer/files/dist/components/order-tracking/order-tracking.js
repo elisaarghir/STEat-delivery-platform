@@ -36,6 +36,10 @@ template.innerHTML = `
         <p class="duration"></p>
         <p class="simulation-message" role="status"></p>
     </section>
+    <section class="card resolution-card" aria-labelledby="resolution-title">
+        <h2 id="resolution-title" class="section-title">Order resolution</h2>
+        <slot name="resolution"></slot>
+    </section>
     <section class="card">
         <h2 class="section-title">Delivery</h2>
         <div class="delivery">
@@ -386,9 +390,13 @@ class OrderTracking extends HTMLElement {
         const bar = root.querySelector('.bar');
         bar.setAttribute('aria-valuenow', Math.floor(progress));
         const stage = demo ? status : deliveryStage(waiting ? 'IN_PROGRESS' : orderStatus, this.delivery?.status);
-        if (stage !== this.lastStage) {
-            this.lastStage = stage;
-            this.dispatchEvent(new CustomEvent('delivery-stage-change', { detail: stage }));
+        const failureReason = this.delivery?.failureReason;
+        const stageKey = stage === 'FAILED' ? `${stage}:${orderStatus}:${failureReason ?? ''}` : stage;
+        if (stageKey !== this.lastStage) {
+            this.lastStage = stageKey;
+            this.dispatchEvent(new CustomEvent('delivery-stage-change', {
+                detail: { stage, confirmedFailure: orderStatus === 'FAILED', failureReason }
+            }));
         }
         let detail = stageLabels[stage] ?? stageLabels[status] ?? 'Unknown status';
         if (failed && Number.isFinite(failure)) detail += ` at ${clock(failure)}`;
