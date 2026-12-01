@@ -1,4 +1,4 @@
-import { getOrderById, getIncidentStatus, resolveIncident } from '../../helpers/orders-api.js?v=3';
+import { getOrderById, getIncidentStatus, resolveIncident, isRecentFailure } from '../../helpers/orders-api.js?v=4';
 import '../../components/order-tracking/order-tracking.js?v=4';
 
 const id = new URLSearchParams(window.location.search).get('id');
@@ -49,9 +49,9 @@ async function refreshIncident(retryIfMissing = false) {
         incident = status;
         renderResolution();
     }
-    if (retryIfMissing && status == null) {
+    if (status == null && (retryIfMissing || isRecentFailure(delivery?.deadline))) {
         setTimeout(() => {
-            if (request === statusRequest && delivery?.confirmedFailure) refreshIncident();
+            if (request === statusRequest && delivery?.confirmedFailure && !saving) refreshIncident();
         }, 1000);
     }
 }

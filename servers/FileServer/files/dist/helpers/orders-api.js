@@ -50,10 +50,17 @@ export async function getOrderById(id, userId) {
     return (await getOrders(userId)).find(order => order.deliveryInfos.deliveryId === id) ?? null;
 }
 
+const refundWindow = 10 * 60 * 1000;
+
 export function refundDeadline(orderFailedAt, deliveryFailedAt) {
     const orderFailure = Date.parse(orderFailedAt);
     const failure = Number.isFinite(orderFailure) ? orderFailure : Date.parse(deliveryFailedAt);
-    return Number.isFinite(failure) ? failure + 10 * 60 * 1000 : null;
+    return Number.isFinite(failure) ? failure + refundWindow : null;
+}
+
+export function isRecentFailure(deadline) {
+    // COO can report FAILED before its incident handler has recorded a resolution.
+    return deadline != null && Date.now() < deadline - refundWindow + 10000;
 }
 
 async function requestIncident(deliveryId, userId, action) {
