@@ -1,12 +1,17 @@
 # STEats Delivery Service (PS7) - Report
 
-## Team C
+STEats is a food ordering and delivery platform for a university campus, built by a team of five students at
+Polytech Nice Sophia for two courses: Software Design (COO) and Middleware (PS7).
 
-- Théo HUYNH
-- Bilel MAHDJOUB
-- Elisa-Elena ARGHIR
-- Ezedine BARATLI
-- Amine BOUROUINA
+- **STEats (COO)** is the ordering server, written in Java. Customers choose a restaurant, fill a cart, choose a
+  delivery point and time, and pay.
+- **PS7**, this repository, is the delivery service: 8 small C# servers (.NET 8, CoreWCF, REST with JSON). It gives
+  a price and a delivery time for each delivery, manages the couriers, and lets the customer follow the courier on
+  a map. Couriers only walk or ride JCDecaux bikes, so routes are computed with the real JCDecaux stations and
+  OpenRouteService. The servers send events (new jobs, job status, courier positions) through ActiveMQ.
+- **The website** (HTML, CSS, JavaScript web components) brings both parts together, behind a gateway that gives
+  them one address.
+- The whole platform runs with **Docker Compose** (see [How to run](#1-how-to-run)).
 
 ## Contents
 
@@ -20,77 +25,37 @@
 
 ## 1. How to run
 
-### Run everything with Docker
+The **`docker-image`** branch starts the whole system (PS7 and STEats) with one command. All the Docker files are
+in its `docker/` folder:
 
-Docker is on the **`docker-image`** branch. It is not on the `main` branch because we did not have time to
-approve the pull request before the deadline. See [Testing with Docker](#testing-with-docker).
+| File | What it does |
+|---|---|
+| `docker/Dockerfile` | builds one image with the 8 PS7 servers, the Gateway, FileServer and ActiveMQ |
+| `docker/start.sh` | inside the container, starts ActiveMQ, waits until it is ready, then starts every server |
+| `docker/docker-compose.yml` | starts the PS7 image and a STEats image together |
+| `docker/steat/` | a copy of the STEats code, so you do not need the COO repository |
 
-### Run without Docker
-
-#### Requirements
-
-- .NET 8 SDK
-- Python 3 (for `services.py`)
-- Node.js and npm (FileServer builds the website's CSS from LESS files)
-- Java 21 and Maven (for STEats)
-- ActiveMQ Classic (we use version 5.19.11)
-- An internet connection (to reach JCDecaux and OpenRouteService)
-
-These ports must be free: 8000 to 8007 (PS7 servers), 8080 (Gateway), 8081 (FileServer), 9001 (STEats),
-61616 (ActiveMQ).
-
-#### 1. Clone the repositories
+You only need Git, Docker Desktop (started) and your own JCDecaux and OpenRouteService API keys (both are
+free). These ports must be free: 8000 to 8007, 8080, 9001 and 61616. Then:
 
 ```powershell
-git clone https://github.com/PNS-Conception/SI4-PS7-team_C.git
-git clone https://github.com/PNS-Conception/coo-si4-26-27-coo-steats-group-9.git
-cd SI4-PS7-team_C
+git clone https://github.com/elisaarghir/STEat-delivery-platform.git
+cd STEat-delivery-platform
+git switch docker-image
 ```
 
-The second repository is STEats (COO). The next commands run in the PS7 folder.
-
-#### 2. Build the servers
-
-Do this the first time, and after every `git pull` that changes the code. Stop the servers first.
-`services.py` starts the programs from the `Releases` folder, which is not on Git.
+Write your JCDecaux and OpenRouteService keys in `servers/cache/appsettings.json`, in place of `REMOVED`, then:
 
 ```powershell
-npm install --prefix servers/FileServer/files
-dotnet publish servers/cache      -c Release -o Releases/cache
-dotnet publish servers/pricing    -c Release -o Releases/pricing
-dotnet publish servers/courier    -c Release -o Releases/courier
-dotnet publish servers/Itenerary  -c Release -o Releases/itinerary
-dotnet publish servers/order      -c Release -o Releases/order
-dotnet publish servers/quote      -c Release -o Releases/quote
-dotnet publish servers/core       -c Release -o Releases/core
-dotnet publish servers/tracking   -c Release -o Releases/tracking
-dotnet publish servers/FileServer -c Release -o Releases/fileserver
-dotnet publish gateway/Gateway/Gateway -c Release -o Releases/gateway
+cd docker
+docker compose up --build
 ```
 
-#### 3. Start ActiveMQ (in its own terminal)
+If you already cloned the repository, start from `git switch docker-image`.
 
-```powershell
-cd <your activemq folder>\bin
-.\activemq start
-```
-
-#### 4. Start the PS7 servers, the Gateway and FileServer
-
-```powershell
-py services.py start
-```
-
-The servers start one after the other, and their logs appear in the terminal. Press `Ctrl+C` to stop them all
-(or run `py services.py stop` from another terminal). `py services.py help` lists the commands.
-
-#### 5. Start STEats (in its own terminal, in the COO folder)
-
-```powershell
-mvn compile exec:java@server
-```
-
-STEats starts on port 9001. Then open **http://localhost:8080/** in a browser.
+Wait for the messages `PS7 is running: open http://localhost:8080` and `Steat server started on port 9001`, then
+open **http://localhost:8080/**. The Postman collection works with Docker too (same ports).
+To stop: `Ctrl+C`, then `docker compose down`. `docker compose down -v` also deletes the saved data.
 
 ---
 
@@ -101,7 +66,7 @@ STEats starts on port 9001. Then open **http://localhost:8080/** in a browser.
 `PS7-scenarios.postman_collection.json`, at the root of the repository, contains **10 scenarios**. Each scenario
 follows one of the flows and also checks the errors that can happen.
 
-**How to run it:** start the servers (section 1), import the file into Postman, then click **Run collection**
+**How to run it:** start the system (section 1), import the file into Postman, then click **Run collection**
 (or **Run folder** for one scenario). The requests of a folder must run in order, because each request uses the
 ids saved by the requests before it.
 
@@ -132,35 +97,6 @@ is described through the Gateway (`/ps7/...`), because the Gateway is the way th
 ActiveMQ topics and messages are listed at the beginning of the file.
 
 To read it: import it into Postman.
-
-### Testing with Docker
-
-The **`docker-image`** branch starts the whole system (PS7 and STEats) with one command. All the Docker files are
-in its `docker/` folder:
-
-| File | What it does |
-|---|---|
-| `docker/Dockerfile` | builds one image with the 8 PS7 servers, the Gateway, FileServer and ActiveMQ |
-| `docker/start.sh` | inside the container, starts ActiveMQ, waits until it is ready, then starts every server |
-| `docker/docker-compose.yml` | starts the PS7 image and a STEats image together |
-| `docker/steat/` | a copy of the STEats code, so you do not need the COO repository |
-
-You only need Git and Docker Desktop, started. You do not need the COO repository. Stop anything that uses the
-ports listed in section 1, then:
-
-```powershell
-git clone https://github.com/PNS-Conception/SI4-PS7-team_C.git
-cd SI4-PS7-team_C
-git switch docker-image
-cd docker
-docker compose up --build
-```
-
-If you already cloned the repository, start from `git switch docker-image`.
-
-Wait for the messages `PS7 is running: open http://localhost:8080` and `Steat server started on port 9001`, then
-open **http://localhost:8080/**. The Postman collection works with Docker too (same ports).
-To stop: `Ctrl+C`, then `docker compose down`. `docker compose down -v` also deletes the saved data.
 
 ### Demo flow
 
